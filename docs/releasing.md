@@ -30,8 +30,10 @@ docker build --build-arg VERSION=0.1.0 -t eve-cli:0.1.0 .
 
 ## Native release packages
 
-After all three OS test jobs and the image job pass, the tag workflow builds
+After Linux tests, vet, and the build pass, the tag workflow builds
 Linux, macOS (`darwin`), and Windows binaries for both `amd64` and `arm64`.
+Image publishing and native release packaging run in parallel. macOS and Windows
+checks run independently and report failures without gating publication.
 Linux/macOS archives are `.tar.gz`; Windows archives are `.zip` and contain
 `eve.exe`. Each archive also includes `README.md`, `docs/reference.md`,
 `docs/releasing.md`, and `docs/documentation.md`. No configuration, credentials, caches, or other workspace
@@ -82,8 +84,8 @@ command creates tags, pushes commits, or publishes releases. See the
 
 ## Image publishing
 
-CI publishes Linux amd64 and arm64 OCI images to `ghcr.io/neoscrib/eve-cli` after the
-Linux, macOS, and Windows checks pass. Publishing uses the built-in
+CI publishes Linux amd64 and arm64 OCI images to `ghcr.io/neoscrib/eve-cli` after
+the Linux checks pass. macOS and Windows checks run independently. Publishing uses the built-in
 `GITHUB_TOKEN` with `packages: write`; no extra registry secret is needed.
 The GHCR package must be public for anonymous pulls.
 
