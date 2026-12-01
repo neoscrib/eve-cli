@@ -2,9 +2,9 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -13,46 +13,50 @@ import (
 func TestLockWaitsForWindowsPendingDirectoryDeletion(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, ".auth-lock")
-	if err := os.Mkdir(path, 0700); err != nil {
-		t.Fatal(err)
-	}
-	p, err := syscall.UTF16PtrFromString(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	handle, err := syscall.CreateFile(p, syscall.GENERIC_READ,
-		syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE|syscall.FILE_SHARE_DELETE,
-		nil, syscall.OPEN_EXISTING, syscall.FILE_FLAG_BACKUP_SEMANTICS, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var once sync.Once
-	closeHandle := func() { once.Do(func() { syscall.CloseHandle(handle) }) }
-	defer closeHandle()
-	if err := os.Remove(path); err != nil {
-		t.Fatal(err)
-	}
-	// The directory no longer accepts a new Mkdir until its reader releases it.
-	if err := os.Mkdir(path, 0700); !lockBusy(err) {
-		t.Fatal("fixture did not create a delete-pending lock directory", err)
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	done := make(chan error, 1)
-	go func() {
-		unlock, err := lock(ctx, dir)
-		if err == nil {
-			unlock()
+	calls := 0
+	unlock, err := lockWithMkdir(ctx, dir, func(name string, mode os.FileMode) error {
+		calls++
+		if calls <= 2 {
+			// Reproduce the error observed on the Windows runner without
+			// depending on its filesystem's directory-deletion semantics.
+			return &os.PathError{Op: "mkdir", Path: name, Err: syscall.ERROR_ACCESS_DENIED}
 		}
-		done <- err
-	}()
-	select {
-	case err := <-done:
-		t.Fatal("lock did not wait for directory deletion", err)
-	case <-time.After(50 * time.Millisecond):
-	}
-	closeHandle()
-	if err := <-done; err != nil {
+		return os.Mkdir(name, mode)
+	})
+	if err != nil {
 		t.Fatal(err)
+	}
+	defer unlock()
+	if calls != 3 {
+		t.Fatal("transient access error was not retried", calls)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal("lock ownership was not acquired", err)
+	}
+	unlock()
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("lock was not released", err)
+	}
+}
+
+func TestWindowsLockRetryCancellationAndPermanentErrors(t *testing.T) {
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := lockWithMkdir(ctx, dir, func(name string, _ os.FileMode) error {
+		return &os.PathError{Op: "mkdir", Path: name, Err: syscall.ERROR_ACCESS_DENIED}
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatal("Windows access-error retry ignored cancellation", err)
+	}
+	calls := 0
+	_, err = lockWithMkdir(context.Background(), dir, func(name string, _ os.FileMode) error {
+		calls++
+		return &os.PathError{Op: "mkdir", Path: name, Err: syscall.ERROR_PATH_NOT_FOUND}
+	})
+	if !errors.Is(err, syscall.ERROR_PATH_NOT_FOUND) || calls != 1 {
+		t.Fatal("permanent filesystem error was retried", err, calls)
 	}
 }

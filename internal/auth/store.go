@@ -183,6 +183,10 @@ func atomicPrivate(path string, b []byte) error {
 // Directory locking serializes CLI processes as well as goroutines, including
 // refresh-token rotation. A crashed process leaves a lock requiring manual removal.
 func lock(ctx context.Context, dir string) (func(), error) {
+	return lockWithMkdir(ctx, dir, os.Mkdir)
+}
+
+func lockWithMkdir(ctx context.Context, dir string, mkdir func(string, os.FileMode) error) (func(), error) {
 	if e := ensureDirectory(dir); e != nil {
 		return nil, e
 	}
@@ -190,7 +194,7 @@ func lock(ctx context.Context, dir string) (func(), error) {
 	defer cancel()
 	p := filepath.Join(dir, ".auth-lock")
 	for {
-		e := os.Mkdir(p, 0700)
+		e := mkdir(p, 0700)
 		if e == nil {
 			return func() { _ = os.Remove(p) }, nil
 		}
