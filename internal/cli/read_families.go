@@ -3,8 +3,8 @@ package cli
 import (
 	"strings"
 
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"github.com/spf13/cobra"
-	"github.com/tanner/eve-cli/internal/spec"
 )
 
 type readFamily struct{ name, prefix, description, example string }

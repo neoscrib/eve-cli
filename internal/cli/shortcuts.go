@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"github.com/spf13/cobra"
-	"github.com/tanner/eve-cli/internal/spec"
 )
 
 func isCharacterResource(op spec.Operation) bool {

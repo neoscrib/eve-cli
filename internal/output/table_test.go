@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/mattn/go-runewidth"
-	"github.com/tanner/eve-cli/internal/names"
+	"github.com/neoscrib/eve-cli/internal/names"
 )
 
 func TestFriendlyNames(t *testing.T) {

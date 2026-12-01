@@ -3,7 +3,7 @@ package output
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/tanner/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/esi"
 	"io"
 )
 

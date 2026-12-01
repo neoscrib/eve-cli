@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/tanner/eve-cli/internal/cli"
+	"github.com/neoscrib/eve-cli/internal/cli"
 	"os"
 	"os/signal"
 )

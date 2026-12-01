@@ -1,7 +1,7 @@
 package esi
 
 import (
-	"github.com/tanner/eve-cli/internal/spec"
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"testing"
 )
 

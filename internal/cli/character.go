@@ -1,8 +1,8 @@
 package cli
 
 import (
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"github.com/spf13/cobra"
-	"github.com/tanner/eve-cli/internal/spec"
 )
 
 // Character shortcuts use the same spec-derived hierarchy as the other families.

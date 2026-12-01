@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tanner/eve-cli/internal/esi"
-	"github.com/tanner/eve-cli/internal/names"
-	"github.com/tanner/eve-cli/internal/spec"
+	"github.com/neoscrib/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/names"
+	"github.com/neoscrib/eve-cli/internal/spec"
 )
 
 func TestAPITableResolvesNamesAndCachesAcrossCommands(t *testing.T) {

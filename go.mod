@@ -1,4 +1,4 @@
-module github.com/tanner/eve-cli
+module github.com/neoscrib/eve-cli
 
 go 1.26.8
 

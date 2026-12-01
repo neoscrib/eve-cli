@@ -2,7 +2,7 @@ package cli
 
 import (
 	"bytes"
-	"github.com/tanner/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/esi"
 	"io"
 	"net/http"
 	"strings"

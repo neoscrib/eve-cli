@@ -3,7 +3,7 @@ package config
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/tanner/eve-cli/internal/spec"
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"os"
 	"path/filepath"
 )

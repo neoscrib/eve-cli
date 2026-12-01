@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neoscrib/eve-cli/internal/agents"
+	"github.com/neoscrib/eve-cli/internal/auth"
+	"github.com/neoscrib/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/names"
+	"github.com/neoscrib/eve-cli/internal/output"
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"github.com/spf13/cobra"
-	"github.com/tanner/eve-cli/internal/agents"
-	"github.com/tanner/eve-cli/internal/auth"
-	"github.com/tanner/eve-cli/internal/esi"
-	"github.com/tanner/eve-cli/internal/names"
-	"github.com/tanner/eve-cli/internal/output"
-	"github.com/tanner/eve-cli/internal/spec"
 )
 
 func agentStore() (agents.Store, error) {

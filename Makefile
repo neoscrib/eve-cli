@@ -3,7 +3,7 @@ VERSION ?= 0.1.0-dev
 
 .PHONY: build test vet race check spec-update release clean
 build:
-	go build -trimpath -ldflags '-X github.com/tanner/eve-cli/internal/cli.Version=$(VERSION)' -o bin/$(BINARY) ./cmd/eve
+	go build -trimpath -ldflags '-X github.com/neoscrib/eve-cli/internal/cli.Version=$(VERSION)' -o bin/$(BINARY) ./cmd/eve
 test:
 	go test ./...
 vet:

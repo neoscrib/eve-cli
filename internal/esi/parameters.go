@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/tanner/eve-cli/internal/spec"
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"io"
 	"net/http"
 	"net/url"

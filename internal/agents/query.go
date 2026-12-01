@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tanner/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/esi"
 )
 
 type Query struct {

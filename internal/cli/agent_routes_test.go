@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tanner/eve-cli/internal/agents"
+	"github.com/neoscrib/eve-cli/internal/agents"
 
-	"github.com/tanner/eve-cli/internal/esi"
-	"github.com/tanner/eve-cli/internal/spec"
+	"github.com/neoscrib/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"golang.org/x/oauth2"
 )
 

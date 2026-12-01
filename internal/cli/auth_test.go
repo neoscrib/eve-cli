@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tanner/eve-cli/internal/auth"
-	"github.com/tanner/eve-cli/internal/config"
-	"github.com/tanner/eve-cli/internal/esi"
-	"github.com/tanner/eve-cli/internal/spec"
+	"github.com/neoscrib/eve-cli/internal/auth"
+	"github.com/neoscrib/eve-cli/internal/config"
+	"github.com/neoscrib/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"golang.org/x/oauth2"
 )
 

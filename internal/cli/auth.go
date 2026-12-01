@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neoscrib/eve-cli/internal/auth"
+	"github.com/neoscrib/eve-cli/internal/config"
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"github.com/spf13/cobra"
-	"github.com/tanner/eve-cli/internal/auth"
-	"github.com/tanner/eve-cli/internal/config"
-	"github.com/tanner/eve-cli/internal/spec"
 )
 
 func authConfig() (config.Config, error) {

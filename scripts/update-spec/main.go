@@ -4,8 +4,8 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/tanner/eve-cli/internal/esi"
-	"github.com/tanner/eve-cli/internal/spec"
+	"github.com/neoscrib/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"os"
 	"time"
 )

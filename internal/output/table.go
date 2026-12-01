@@ -13,8 +13,8 @@ import (
 	"unicode"
 
 	"github.com/mattn/go-runewidth"
-	"github.com/tanner/eve-cli/internal/esi"
-	"github.com/tanner/eve-cli/internal/names"
+	"github.com/neoscrib/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/names"
 )
 
 // TableOptions applies presentation enrichment without modifying API response bytes.

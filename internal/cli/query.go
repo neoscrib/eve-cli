@@ -1,8 +1,8 @@
 package cli
 
 import (
+	"github.com/neoscrib/eve-cli/internal/output"
 	"github.com/spf13/cobra"
-	"github.com/tanner/eve-cli/internal/output"
 )
 
 func filterResponse(cmd *cobra.Command, o *options, b []byte) ([]byte, error) {

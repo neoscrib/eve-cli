@@ -9,8 +9,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/tanner/eve-cli/internal/esi"
-	"github.com/tanner/eve-cli/internal/spec"
+	"github.com/neoscrib/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/spec"
 )
 
 // Doer is shared with normal ESI requests, preserving transport safety and cancellation.

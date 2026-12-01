@@ -2,7 +2,7 @@ package esi
 
 import (
 	"encoding/json"
-	"github.com/tanner/eve-cli/internal/spec"
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"net/url"
 	"strings"
 	"testing"

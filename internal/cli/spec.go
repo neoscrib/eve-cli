@@ -2,10 +2,10 @@ package cli
 
 import (
 	"fmt"
+	"github.com/neoscrib/eve-cli/internal/config"
+	"github.com/neoscrib/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/spec"
 	"github.com/spf13/cobra"
-	"github.com/tanner/eve-cli/internal/config"
-	"github.com/tanner/eve-cli/internal/esi"
-	"github.com/tanner/eve-cli/internal/spec"
 	"os"
 	"path/filepath"
 	"time"

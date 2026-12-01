@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/itchyny/gojq"
-	"github.com/tanner/eve-cli/internal/esi"
+	"github.com/neoscrib/eve-cli/internal/esi"
 )
 
 // Query has no module, environment, file, shell, network, or additional-input access.
