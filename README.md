@@ -299,14 +299,21 @@ character endpoints; corporation and other IDs are not inferred.
 ```sh
 eve api post /universe/names --body '[34,35,36]'
 eve api post /universe/names --body-file ids.json --dry-run
+# Preview creating a mail label; remove --dry-run to send the write:
+eve api post /characters/12345678/mail/labels \
+  'body.name=CLI label' 'body.color=#ffffff' --dry-run
 ```
 
 The first example is a public name lookup that uses HTTP POST. Other POST, PUT,
 and DELETE operations can change game data: read `api describe` and inspect a
 redacted preview with `--dry-run` before invoking an unfamiliar operation.
 Explicit API invocations do not prompt for confirmation. JSON bodies use `--body`
-or `--body-file` (`-` reads stdin); dotted `body.field=...` assignments are not
-supported.
+or `--body-file` (`-` reads stdin). For object bodies, use documented
+`body.field=value` arguments instead: strings stay literal, while numbers and
+booleans follow the schema. Dots address nested objects; repeat scalar-array
+fields for each item. Arrays of objects require a JSON array value. Do not mix
+field assignments with `--body` or `--body-file`. The
+[reference](docs/reference.md#body-field-arguments) covers syntax and limits.
 
 ### Output, scripting, and pagination
 

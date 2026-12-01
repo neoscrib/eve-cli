@@ -139,9 +139,11 @@ func newCommand(out, errOut io.Writer, d dependencies) (*cobra.Command, error) {
 	for _, method := range []string{"call", "get", "post", "put", "delete"} {
 		method := method
 		c := &cobra.Command{Use: method + " <operation-or-path> [param=value ...]", Short: "Invoke a documented ESI operation", Example: "eve api " + method + " <operation-ID> [param=value ...] --dry-run", Args: cobra.MinimumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error { return invoke(cmd, r, o, method, args) }}
+		c.Long = c.Short
 		if method == "post" || method == "put" || method == "delete" {
 			c.Long = "Invokes an ESI WRITE operation. Explicit invocation authorizes the request without prompting. Use --dry-run to inspect it first."
 		}
+		c.Long += "\n\nJSON bodies accept --body/--body-file or documented body.field=value assignments.\nStrings are literal; numbers and booleans use JSON syntax. Repeat scalar-array\nfields for each item. Nested object fields use dots; arrays of objects require JSON.\nDo not combine assignments with --body or --body-file. Inspect schemas with eve api describe."
 		flags := c.Flags()
 		flags.StringVar(&o.body, "body", "", "JSON request body")
 		flags.StringVar(&o.bodyFile, "body-file", "", "Read JSON body from file, or - for stdin")
@@ -164,6 +166,12 @@ func newCommand(out, errOut io.Writer, d dependencies) (*cobra.Command, error) {
 						value := p.Name + "="
 						if strings.HasPrefix(value, toComplete) {
 							choices = append(choices, value+"\t"+p.In+" parameter")
+						}
+					}
+					for _, field := range r.BodyFields(op) {
+						value := "body." + field.Path + "="
+						if strings.HasPrefix(value, toComplete) {
+							choices = append(choices, value+"\tbody "+parameterType(r, field.Schema))
 						}
 					}
 				}
@@ -287,6 +295,13 @@ func invoke(cmd *cobra.Command, r *spec.Registry, o *options, method string, arg
 	}
 	if o.body != "" && o.bodyFile != "" {
 		return fmt.Errorf("--body and --body-file are mutually exclusive")
+	}
+	if cmd.Flags().Changed("body") || cmd.Flags().Changed("body-file") {
+		for _, pair := range pairs {
+			if strings.HasPrefix(pair.Key, "body.") {
+				return fmt.Errorf("body.field assignments cannot be combined with --body or --body-file")
+			}
+		}
 	}
 	body := []byte(o.body)
 	if o.bodyFile != "" {

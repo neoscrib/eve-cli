@@ -140,9 +140,10 @@ when the flag is absent. The active profile is the final default for protected
 operations. Only a missing `character_id` path parameter is filled; corporation
 and other IDs are never inferred. An explicit character path ID must match the
 selected profile for protected operations. Public requests do not attach tokens.
-`body.field` assignments are rejected with guidance to use `--body` or
-`--body-file`. JSON strings must be quoted as JSON; numeric IDs retain integer
-precision. Required parameters, enum values, basic types, object required fields,
+Object bodies also accept the explicit `body.field=value` namespace described
+below. Complete bodies supplied through `--body` or `--body-file` use JSON syntax,
+including quotes around JSON strings; numeric IDs retain integer precision.
+Required parameters, enum values, basic types, object required fields,
 array item schemas, and common schema constraints are validated. This is not a
 complete JSON Schema 2020-12 validator; advanced unevaluated/conditional schema
 keywords are not yet enforced.
@@ -150,6 +151,62 @@ keywords are not yet enforced.
 Explicit `api post`, `api put`, `api delete`, and `api call` invocations authorize
 that API request without a confirmation prompt. Inspect writes with `--dry-run`.
 Write methods are not retried. Protected writes require the selected character and the documented scopes. No arbitrary host or unregistered raw-path mode is available.
+
+### Body field arguments
+
+Object request bodies support `body.field=value` arguments derived from the
+operation's JSON schema. Use `eve api describe OPERATION` to inspect properties
+and requirements. Operation and body-field completion work offline.
+
+```sh
+# All examples preview writes; removing --dry-run sends the request.
+eve api post /characters/12345678/mail/labels \
+  'body.name=CLI label' 'body.color=#ffffff' --dry-run
+eve api put /characters/12345678/mail/42 \
+  body.read=true body.labels=3 body.labels=1 --dry-run
+eve api post /characters/12345678/mail \
+  'body.subject=Synthetic message' 'body.body=Text can contain a=b' \
+  'body.recipients=[{"recipient_id":23456789,"recipient_type":"character"}]' \
+  --dry-run
+```
+
+Replace example character, mail, and label IDs with IDs from your own data.
+Protected writes require the matching selected profile and the scopes documented
+by ESI. Field assignments grant no additional authority or scopes.
+
+| Schema type | Argument value |
+| --- | --- |
+| String | Literal text, including `true`, `null`, JSON-looking text, or additional `=` characters. Do not add JSON quotes unless the quotes belong in the string. |
+| Integer / number | A JSON number, validated against the field schema. Integer IDs retain signed 64-bit precision. |
+| Boolean / null | JSON `true` / `false`, or `null` for a field explicitly typed as null. |
+| Array of scalars | Repeat the field for each element in order, such as `body.labels=3 body.labels=1`. Commas remain part of a string value. |
+| Object / array of objects | One explicit JSON value, validated against the schema. |
+
+Dots traverse explicitly documented object properties: `body.location.x=1.5`
+means a property `x` inside an object `location` when that shape exists in the
+operation's schema. The CLI does not invent missing properties. Unknown fields,
+array indexes, dynamic dictionary paths, literal dotted property names, ambiguous
+composed/union schemas, and paths deeper than 64 fields require a complete JSON
+body instead. Body fields always need the `body.` prefix; unqualified arguments
+continue to refer to path/query/header parameters.
+
+Scalar fields cannot repeat. A parent object assignment cannot be combined with
+an assignment to one of its descendants, in either order. Do not combine any field
+assignment with `--body` or `--body-file`, even an empty input. Required properties,
+enums, types, and the existing schema constraints are checked after the body is
+assembled; defaults are not inserted automatically. Malformed requests fail before
+HTTP dispatch. Generated bodies are limited to 32 MiB.
+
+Use a complete JSON body for root arrays or scalars, empty scalar arrays,
+unsupported schema shapes, and complex documents. For example, to clear all mail
+labels while retaining an explicit read flag:
+
+```sh
+eve api put /characters/12345678/mail/42 --body '{"labels":[],"read":true}' --dry-run
+```
+
+`--body-file -` continues to read complete JSON from stdin. Single-page output,
+write confirmation policy, authentication, and retry behavior are unchanged.
 
 ## Output and automation
 

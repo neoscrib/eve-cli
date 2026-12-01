@@ -216,10 +216,15 @@ func Build(r *spec.Registry, op spec.Operation, paths map[string]string, pairs [
 	path := op.Path
 	q := url.Values{}
 	values := map[int][]string{}
+	fields := []Pair{}
 	for k, v := range paths {
 		pairs = append([]Pair{{"path." + k, v}}, pairs...)
 	}
 	for _, pair := range pairs {
+		if strings.HasPrefix(pair.Key, "body.") {
+			fields = append(fields, pair)
+			continue
+		}
 		matches := []int{}
 		for i, p := range op.Parameters {
 			if pair.Key == p.Name || pair.Key == p.In+"."+p.Name {
@@ -227,7 +232,7 @@ func Build(r *spec.Registry, op spec.Operation, paths map[string]string, pairs [
 			}
 		}
 		if len(matches) != 1 {
-			return req, fmt.Errorf("unknown or ambiguous parameter %q; use eve api describe %s (body.field syntax is not supported; use --body)", pair.Key, op.ID)
+			return req, fmt.Errorf("unknown or ambiguous parameter %q; use eve api describe %s (body fields use body.field=value)", pair.Key, op.ID)
 		}
 		i := matches[0]
 		values[i] = append(values[i], pair.Value)
@@ -298,6 +303,16 @@ func Build(r *spec.Registry, op spec.Operation, paths map[string]string, pairs [
 			req.Header.Set(p.Name, strings.Join(vs, ","))
 		default:
 			return req, fmt.Errorf("unsupported parameter location %s", p.In)
+		}
+	}
+	if len(fields) > 0 {
+		if len(body) > 0 {
+			return req, fmt.Errorf("body.field assignments cannot be combined with --body or --body-file")
+		}
+		var err error
+		body, err = bodyFields(r, op, fields)
+		if err != nil {
+			return req, err
 		}
 	}
 	if op.Body != nil {
