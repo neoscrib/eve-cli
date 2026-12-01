@@ -473,7 +473,9 @@ state, and agent eligibility calculations cannot prove every in-game restriction
 ## Development
 
 `make check` runs tests, vet, and race checks without live EVE credentials.
-CI also checks Linux, macOS, and Windows. Build with `make build`, or use
+CI runs tests, vet, and builds on Linux, macOS, and Windows. Race checks are
+available locally with `make race` and are excluded from CI.
+Build with `make build`, or use
 `make package VERSION=0.1.0` for release archives and checksums in a new `dist/`
 directory. `make release VERSION=0.1.0` retains the original three raw-binary builds.
 
