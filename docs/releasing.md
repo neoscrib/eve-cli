@@ -33,8 +33,8 @@ docker build --build-arg VERSION=0.1.0 -t eve-cli:0.1.0 .
 After all three OS test jobs and the image job pass, the tag workflow builds
 Linux, macOS (`darwin`), and Windows binaries for both `amd64` and `arm64`.
 Linux/macOS archives are `.tar.gz`; Windows archives are `.zip` and contain
-`eve.exe`. Each archive also includes `README.md`, `docs/reference.md`, and
-`docs/releasing.md`. No configuration, credentials, caches, or other workspace
+`eve.exe`. Each archive also includes `README.md`, `docs/reference.md`,
+`docs/releasing.md`, and `docs/documentation.md`. No configuration, credentials, caches, or other workspace
 files are included.
 
 Asset names include the complete version, without `v`, for example:

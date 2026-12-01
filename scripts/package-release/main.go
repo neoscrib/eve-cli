@@ -66,7 +66,7 @@ func packageRelease(ctx context.Context, version, out string, build func(context
 	}
 	// Include only these public documents, never workspace files or credentials.
 	docs := []archiveFile{}
-	for _, name := range []string{"README.md", "docs/reference.md", "docs/releasing.md"} {
+	for _, name := range []string{"README.md", "docs/reference.md", "docs/releasing.md", "docs/documentation.md"} {
 		data, err := os.ReadFile(filepath.FromSlash(name))
 		if err != nil {
 			return err

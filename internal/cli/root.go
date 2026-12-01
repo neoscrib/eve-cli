@@ -44,6 +44,28 @@ func New(out, errOut io.Writer) (*cobra.Command, error) {
 	return newCommand(out, errOut, dependencies{})
 }
 func newCommand(out, errOut io.Writer, d dependencies) (*cobra.Command, error) {
+	cfg, e := config.Load()
+	if e != nil {
+		return nil, e
+	}
+	r, e := loadRegistry(cfg.CompatibilityDate)
+	if e != nil {
+		return nil, e
+	}
+	return commandTree(out, errOut, d, cfg, r)
+}
+
+// Documentation builds the real command tree with portable defaults and the
+// bundled specification. It never reads user configuration, profiles, or caches.
+func Documentation(out, errOut io.Writer) (*cobra.Command, error) {
+	r, err := spec.Bundled()
+	if err != nil {
+		return nil, err
+	}
+	return commandTree(out, errOut, dependencies{}, config.Defaults(), r)
+}
+
+func commandTree(out, errOut io.Writer, d dependencies, cfg config.Config, r *spec.Registry) (*cobra.Command, error) {
 	if d.manager == nil {
 		d.manager = auth.NewManager
 	}
@@ -52,14 +74,6 @@ func newCommand(out, errOut io.Writer, d dependencies) (*cobra.Command, error) {
 	}
 	if d.client == nil {
 		d.client = esi.New
-	}
-	cfg, e := config.Load()
-	if e != nil {
-		return nil, e
-	}
-	r, e := loadRegistry(cfg.CompatibilityDate)
-	if e != nil {
-		return nil, e
 	}
 	dynamicTTL, e := time.ParseDuration(cfg.NameCacheTTL)
 	if e != nil || dynamicTTL < 0 {
@@ -136,9 +150,16 @@ func newCommand(out, errOut io.Writer, d dependencies) (*cobra.Command, error) {
 		b, _ := json.Marshal(r.Description(op))
 		return writeOutput(cmd, o, b)
 	}})
+	examples := map[string]string{
+		"call":   "eve api call GetCharactersCharacterIdSkills --output table",
+		"get":    "eve api get /status --compact",
+		"post":   "eve api post /universe/names --body '[34,35,36]' --dry-run",
+		"put":    "eve api put /characters/12345678/mail/42 body.read=true --dry-run",
+		"delete": "eve api delete /characters/12345678/mail/42 --dry-run",
+	}
 	for _, method := range []string{"call", "get", "post", "put", "delete"} {
 		method := method
-		c := &cobra.Command{Use: method + " <operation-or-path> [param=value ...]", Short: "Invoke a documented ESI operation", Example: "eve api " + method + " <operation-ID> [param=value ...] --dry-run", Args: cobra.MinimumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error { return invoke(cmd, r, o, method, args) }}
+		c := &cobra.Command{Use: method + " <operation-or-path> [param=value ...]", Short: "Invoke a documented ESI operation", Example: examples[method], Args: cobra.MinimumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error { return invoke(cmd, r, o, method, args) }}
 		c.Long = c.Short
 		if method == "post" || method == "put" || method == "delete" {
 			c.Long = "Invokes an ESI WRITE operation. Explicit invocation authorizes the request without prompting. Use --dry-run to inspect it first."

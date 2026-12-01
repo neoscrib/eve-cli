@@ -1,7 +1,7 @@
 BINARY ?= eve
 VERSION ?= 0.1.0-dev
 
-.PHONY: build test vet race check spec-update release package clean
+.PHONY: build test vet race check spec-update release package docs docs-dev clean
 build:
 	go build -trimpath -ldflags '-X github.com/neoscrib/eve-cli/internal/cli.Version=$(VERSION)' -o bin/$(BINARY) ./cmd/eve
 test:
@@ -19,5 +19,9 @@ release:
 	GOOS=windows GOARCH=amd64 $(MAKE) build BINARY=$(BINARY)-windows-amd64.exe
 package:
 	go run ./scripts/package-release -version "$(VERSION)"
+docs:
+	npm run docs:build
+docs-dev:
+	npm run docs:dev
 clean:
 	rm -rf bin

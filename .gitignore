@@ -3,3 +3,11 @@
 /coverage.out
 *.test
 .env
+/node_modules/
+/website/commands/
+/website/reference.md
+/website/releasing.md
+/website/.vitepress/commands.json
+/website/.vitepress/cache/
+/website/.vitepress/dist/
+/website/.vitepress/.temp/

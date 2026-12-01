@@ -16,7 +16,8 @@ This is an independent community project, not an official CCP Games product.
 - [Download a release](#install-a-release-binary), [install from source](#install-from-source), or [run with Docker](#run-with-docker).
 - Try a public request: `eve api get /status`.
 - [Log in](#log-in-to-your-character) to access your character's data.
-- See the [command reference](docs/reference.md) for detailed options and behavior.
+- Browse the [CLI reference site](https://neoscrib.github.io/eve-cli/) for commands and search,
+  or read the [offline behavior reference](docs/reference.md).
 
 **No developer application setup is needed for normal login.** The CLI bundles a
 public client ID and uses EVE SSO's
@@ -475,6 +476,16 @@ state, and agent eligibility calculations cannot prove every in-game restriction
 CI also checks Linux, macOS, and Windows. Build with `make build`, or use
 `make package VERSION=0.1.0` for release archives and checksums in a new `dist/`
 directory. `make release VERSION=0.1.0` retains the original three raw-binary builds.
+
+The VitePress CLI reference is built from the command tree and bundled spec:
+
+```sh
+npm ci
+npm run docs:dev
+```
+
+Documentation needs Node 24 or newer and Go; the CLI itself does not need Node.
+See [documentation maintenance and Pages deployment](docs/documentation.md).
 
 For release tags, image publishing, and version policy, see the
 [maintainer release guide](docs/releasing.md). Detailed command behavior is in the

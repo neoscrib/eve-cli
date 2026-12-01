@@ -29,8 +29,13 @@ func Path() (string, error) {
 	}
 	return filepath.Join(base, "eve", "config.json"), nil
 }
+
+// Defaults returns portable built-in settings without reading local files.
+func Defaults() Config {
+	return Config{ResolveIDs: true, NameCacheTTL: "24h", StaticNameCacheTTL: "0", CredentialStore: "keyring", ClientID: DefaultClientID, RedirectURI: "http://127.0.0.1:42832/callback", CompatibilityDate: spec.CompatibilityDate, UserAgent: "eve/0.1.0"}
+}
 func Load() (Config, error) {
-	c := Config{ResolveIDs: true, NameCacheTTL: "24h", StaticNameCacheTTL: "0", CredentialStore: "keyring", ClientID: DefaultClientID, RedirectURI: "http://127.0.0.1:42832/callback", CompatibilityDate: spec.CompatibilityDate, UserAgent: "eve/0.1.0"}
+	c := Defaults()
 	path, e := Path()
 	if e != nil {
 		return c, e

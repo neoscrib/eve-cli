@@ -35,7 +35,7 @@ func releaseFixture(t *testing.T) {
 	if err := os.Mkdir("docs", 0755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"README.md", "docs/reference.md", "docs/releasing.md", ".env", "credentials.json"} {
+	for _, name := range []string{"README.md", "docs/reference.md", "docs/releasing.md", "docs/documentation.md", ".env", "credentials.json"} {
 		if err := os.WriteFile(name, []byte("synthetic "+name), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -118,10 +118,10 @@ func TestPackagesContainOnlyBinaryAndPublicDocsWithChecksums(t *testing.T) {
 		if strings.Contains(name, "_windows_") {
 			binary = "eve.exe"
 		}
-		if len(members) != 4 || !strings.Contains(string(members[binary]), version) {
+		if len(members) != 5 || !strings.Contains(string(members[binary]), version) {
 			t.Fatal("missing binary or unexpected files in archive", name, members)
 		}
-		for _, doc := range []string{"README.md", "docs/reference.md", "docs/releasing.md"} {
+		for _, doc := range []string{"README.md", "docs/reference.md", "docs/releasing.md", "docs/documentation.md"} {
 			if string(members[doc]) != "synthetic "+doc {
 				t.Fatal("missing or changed document", name, doc)
 			}
