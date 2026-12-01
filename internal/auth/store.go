@@ -194,7 +194,7 @@ func lock(ctx context.Context, dir string) (func(), error) {
 		if e == nil {
 			return func() { _ = os.Remove(p) }, nil
 		}
-		if !os.IsExist(e) {
+		if !lockBusy(e) {
 			return nil, e
 		}
 		timer := time.NewTimer(25 * time.Millisecond)
