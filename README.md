@@ -340,8 +340,22 @@ the envelope and its cursor tokens; use those when saving sync checkpoints.
 
 The default maximum is 100 pages, with a hard maximum of 1000. Cursor scans count
 the empty terminal page toward that limit. Limits, malformed pages, repeated
-cursors, or later request failures emit no partial result. Legacy `from_id` and
-`last_mail_id` pagination still requires manual requests.
+cursors, or later request failures emit no partial result.
+
+Wallet transactions and mail headers also support bounded backward scans:
+
+```sh
+eve character wallet transactions --all-pages --max-pages 20
+eve corporation wallets transactions corporation_id=YOUR_CORPORATION_ID division=1 \
+  --all-pages --max-pages 20 --output jsonl
+eve character mail labels=1 --all-pages --max-pages 20
+```
+
+These commands require the corresponding wallet or mail scopes. Optional
+`from_id=TRANSACTION_ID` and `last_mail_id=MAIL_ID` arguments start at an older
+boundary. Wallet boundary duplicates appear only once; mail scans continue until
+an empty page. The terminal request counts toward `--max-pages`. Exports include
+only records currently available from ESI.
 See the [reference](docs/reference.md#output-and-automation) for exit codes.
 
 ### Find NPC mission agents
@@ -410,7 +424,7 @@ from the bundled specification; `api list` and `api describe` work offline.
 
 The reviewed compatibility date is **2026-08-18**. The CLI does not automatically
 advance it; see [specification updates](docs/reference.md#specification-and-compatibility-policy).
-Other current limitations include automatic legacy ID pagination, full JSON Schema validation,
+Other current limitations include full JSON Schema validation,
 and persistent private-response caching. ESI does not expose your subscription
 state, and agent eligibility calculations cannot prove every in-game restriction.
 

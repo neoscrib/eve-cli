@@ -50,8 +50,8 @@ corresponding list commands. Parent commands remain callable when they also have
 children: `character wallet` returns the balance, `character wallet journal`
 retrieves journal entries, and `character mail` lists mail headers. Wallet
 transactions accept the documented `from_id` cursor explicitly. Replace
-`YOUR_TRANSACTION_ID` with a returned transaction ID to request older entries;
-automatic legacy ID pagination is not implemented. `character get character_id=...` is a public
+`YOUR_TRANSACTION_ID` with a returned transaction ID to request older entries,
+or use `--all-pages` for bounded automatic pagination. `character get character_id=...` is a public
 lookup and does not attach bearer credentials.
 
 The plural `characters` family continues to manage local profiles. No shortcut
@@ -167,7 +167,8 @@ eve api get /markets/10000002/orders order_type=sell type_id=34 \
 
 `--page N` supplies the documented `page` query parameter. `--all-pages` supports
 array endpoints with page-number parameters and `X-Pages` response headers, plus
-modern cursor envelopes described below. Numbered pagination starts at page 1.
+modern cursor envelopes and legacy wallet/mail ID cursors described below.
+Numbered pagination starts at page 1.
 Requests run sequentially and default to at most 100 pages (hard maximum 1000).
 A response is limited to 32 MiB; raw aggregate bytes and the serialized result are
 limited to 64 MiB. Failures emit no partial result.
@@ -236,9 +237,54 @@ First-request failures retain their usual exit codes. Byte limits are shared
 with numbered pagination. Authentication, request filters, caching policy, and
 the original trusted ESI host are retained on subsequent requests.
 
-Legacy [from-ID pagination](https://developers.eveonline.com/docs/services/esi/pagination/from-id/)
-and mail's `last_mail_id` remain manual. `--page` only applies to numbered routes;
-it cannot be combined with modern cursor aggregation.
+`--page` only applies to numbered routes; it cannot be combined with cursor
+aggregation.
+
+### Wallet and mail ID pagination
+
+`--all-pages` supports character wallet transactions, corporation wallet-division
+transactions, and character mail headers through both shortcuts and `eve api`:
+
+```sh
+eve character wallet transactions --all-pages --max-pages 20 --output jsonl
+eve corporation wallets transactions corporation_id=YOUR_CORPORATION_ID division=1 \
+  --all-pages --max-pages 20
+eve character mail labels=1 --all-pages --max-pages 20
+eve api call GetCharactersCharacterIdMail --all-pages --max-pages 20
+# Resume at an explicit older boundary:
+eve character wallet transactions from_id=YOUR_TRANSACTION_ID --all-pages
+eve character mail last_mail_id=YOUR_MAIL_ID --all-pages
+```
+
+The registry requires a documented integer query cursor and an integer record ID:
+`from_id` maps to `transaction_id`, and `last_mail_id` maps to `mail_id`. Other
+shapes require single-page requests. IDs remain exact signed 64-bit integers;
+automatic scans require positive cursor and record IDs. Although the mail schema
+makes `mail_id` optional, every record must include it for automatic aggregation.
+
+[CCP's from-ID contract](https://developers.eveonline.com/docs/services/esi/pagination/from-id/)
+allows the wallet boundary record to be returned again. The CLI keeps each
+transaction only once, retaining its first fetched version, and stops on a page
+containing only that boundary record or on an empty array. It also accepts
+responses that exclude the boundary. Mail's `last_mail_id` returns only IDs below
+the boundary, as documented in the
+[official specification](https://esi.evetech.net/meta/openapi.json?compatibility_date=2026-08-18);
+mail scans stop on an empty array. A short page alone never ends either scan.
+Each next cursor uses the smallest returned ID, without subtracting from it.
+
+Exports are arrays in first-seen order, with one record per line for JSONL.
+`--jq`, table, and Markdown receive the same aggregate. Single-page requests
+remain unchanged. The selected character, authentication, filters such as mail
+labels, and request headers are retained; corporation/division IDs must still
+be supplied explicitly. No extra scopes are requested automatically.
+
+`--max-pages` counts the terminal request, including a wallet boundary-only page.
+The default 100-page and hard 1000-page caps, 64 MiB aggregate limit, and
+no-partial-output policy apply. Invalid/missing IDs, non-advancing cursors,
+out-of-boundary records, cancellation, or later request failures return exit code
+7 without stdout; first-request failures retain their usual codes. `--page` is
+not supported for these routes. Pagination retrieves only history currently
+available from ESI, not a permanent archive.
 
 ## Filter and reshape JSON with jq
 
@@ -579,7 +625,7 @@ The store uses an `.auth-lock` directory. After an abnormal process termination,
 confirm no `eve` process is running before removing a stale lock beside the config
 file. Normal completion and cancellation release it automatically.
 
-Current limitations include automatic legacy ID pagination, fuller JSON Schema validation,
+Current limitations include fuller JSON Schema validation,
 persistent authenticated caching, rate-limit coordination, and
 release signing/packaging. ESI only supports the actions present in the official
 specification; the CLI cannot edit skill queues or fly ships through invented API

@@ -12,6 +12,7 @@ import (
 
 type paginationPlan struct {
 	cursor    *spec.CursorPagination
+	id        *spec.IDPagination
 	direction string
 }
 
@@ -41,7 +42,24 @@ func preparePagination(r *spec.Registry, op spec.Operation, pairs []esi.Pair, o 
 		return paginationPlan{}, fmt.Errorf("automatic cursor pagination unsupported for %s: %w; use a single-page request", op.ID, err)
 	}
 	if cursor == nil {
-		return paginationPlan{}, fmt.Errorf("operation does not document supported automatic pagination; use eve api describe %s (legacy ID cursors require manual requests)", op.ID)
+		id, err := r.IDPagination(op)
+		if err != nil {
+			return paginationPlan{}, fmt.Errorf("automatic ID pagination unsupported for %s: %w; use a single-page request", op.ID, err)
+		}
+		if id == nil {
+			return paginationPlan{}, fmt.Errorf("operation does not document supported automatic pagination; use eve api describe %s", op.ID)
+		}
+		if o.page != 0 {
+			return paginationPlan{}, fmt.Errorf("--page cannot be used with ID pagination")
+		}
+		for _, p := range pairs {
+			if p.Key == id.Parameter || p.Key == "query."+id.Parameter {
+				if _, err := positiveID(p.Value); err != nil {
+					return paginationPlan{}, fmt.Errorf("%s must be a positive 64-bit integer for automatic pagination", id.Parameter)
+				}
+			}
+		}
+		return paginationPlan{id: id}, nil
 	}
 	if o.page != 0 {
 		return paginationPlan{}, fmt.Errorf("--page cannot be used with cursor pagination")

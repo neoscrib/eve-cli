@@ -187,7 +187,7 @@ func addReadRequestFlags(c *cobra.Command, o *options) {
 	flags.StringArrayVar(&o.headers, "header", nil, "Explicit header key=value; Authorization is forbidden")
 	flags.BoolVar(&o.dryRun, "dry-run", false, "Validate and print request without sending")
 	flags.IntVar(&o.page, "page", 0, "Page number for documented page parameters")
-	flags.BoolVar(&o.allPages, "all-pages", false, "Collect records using documented page-number or before/after pagination (bounded)")
+	flags.BoolVar(&o.allPages, "all-pages", false, "Collect records using documented page-number, before/after, or legacy ID pagination (bounded)")
 	flags.IntVar(&o.maxPages, "max-pages", 100, "Maximum pages to retrieve (1-1000)")
 }
 
@@ -361,6 +361,8 @@ func invoke(cmd *cobra.Command, r *spec.Registry, o *options, method string, arg
 	render := func(b []byte) error { return writeAPIResponse(cmd, b, r, op, o, client, req) }
 	if paging.cursor != nil {
 		e = paginateCursor(cmd, client, req, response, o, r, paging, render)
+	} else if paging.id != nil {
+		e = paginateID(cmd, client, req, response, o, r, paging.id, render)
 	} else {
 		e = paginate(cmd, client, req, response, o, render)
 	}

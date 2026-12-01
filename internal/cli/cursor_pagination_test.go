@@ -222,7 +222,7 @@ func TestCursorCLIOutputAndValidation(t *testing.T) {
 		{"api", "get", "/freelance-jobs", "before=a", "after=b"},
 		{"api", "get", "/freelance-jobs", "query.before="},
 		{"api", "get", "/freelance-jobs", "--page", "1"},
-		{"api", "get", "/characters/12345678/wallet/transactions"},
+		{"api", "get", "/status"},
 	} {
 		out, _, err := execute(t, append(args, "--all-pages", "--dry-run")...)
 		if ExitCode(err) != 2 || out != "" {
