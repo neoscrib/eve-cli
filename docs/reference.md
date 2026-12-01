@@ -486,8 +486,11 @@ Character, corporation, and alliance names default to a **24-hour TTL**.
 retain until explicit refresh for either class; negative durations are rejected.
 TTL overrides also apply to entries already on disk. Unknown-ID results are
 cached for 15 minutes rather than repeatedly querying missing entities.
-Concurrent processes write individual entries atomically, so they do not
-replace a shared cache index or lose unrelated updates.
+Concurrent processes write individual entries through complete temporary files
+and rename, so they do not replace a shared cache index or lose unrelated
+updates. On Windows, transient sharing/access errors during replacement are
+retried for up to two seconds. A failed replacement retains the previous entry
+and removes its temporary file.
 
 ```sh
 # Persist preferences:

@@ -102,7 +102,7 @@ func (c Cache) Put(entry Entry) error {
 	if e != nil {
 		return e
 	}
-	return os.Rename(f.Name(), p)
+	return replaceCacheFile(f.Name(), p)
 }
 func (c Cache) Keys(limit int) ([]Key, error) {
 	keys := []Key{}
