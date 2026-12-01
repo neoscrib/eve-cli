@@ -87,6 +87,11 @@ Linux, macOS, and Windows checks pass. Publishing uses the built-in
 `GITHUB_TOKEN` with `packages: write`; no extra registry secret is needed.
 The GHCR package must be public for anonymous pulls.
 
+The non-root runtime includes statically linked BusyBox utilities and a
+Bourne-compatible `/bin/sh`. Use `--entrypoint /bin/sh` to start a shell; the
+default entrypoint remains the CLI at `/eve`. Shell utilities are copied for each
+target architecture without executing target-platform commands during the build.
+
 Each tag selects the correct image for the host architecture automatically. The
 Go builder cross-compiles both binaries on its native platform; image builds do
 not need QEMU. You can build the same multi-platform image locally with:

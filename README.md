@@ -176,6 +176,16 @@ The image includes `eve` as its entrypoint, so pass CLI arguments directly.
 It runs as a non-root user and supports **Linux amd64 and arm64**. Docker selects
 the matching image for your host automatically.
 
+The image also includes a Bourne-compatible BusyBox shell at `/bin/sh`. To open
+an interactive shell or run a shell script, override the CLI entrypoint:
+
+```sh
+docker run --rm -it --entrypoint /bin/sh eve-cli:local
+docker run --rm --entrypoint /bin/sh eve-cli:local -c '/eve version'
+```
+
+Inside the shell, invoke the CLI as `/eve`.
+
 ### Build and try a public request
 
 From a source checkout:
