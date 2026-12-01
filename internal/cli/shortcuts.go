@@ -91,6 +91,9 @@ func readShortcutHelp(r *spec.Registry, op spec.Operation) string {
 	if !isCharacterResource(op) {
 		b.WriteString("\nAll path IDs must be supplied explicitly; --character selects authentication only.\n")
 	}
+	if cursor, err := r.CursorPagination(op); err == nil && cursor != nil {
+		fmt.Fprintf(&b, "\nPagination: --all-pages collects %s records into an array using before/after cursors.\nThe default scan walks backwards; after=TOKEN walks forwards. --max-pages includes\nthe empty terminal page. Single-page requests retain their cursor envelope.\n", cursor.RecordsField)
+	}
 	fmt.Fprintf(&b, "\nUse --character to select a profile, --output table for readable output, or\neve api describe %s for the full contract.\n", op.ID)
 	return b.String()
 }

@@ -51,7 +51,7 @@ children: `character wallet` returns the balance, `character wallet journal`
 retrieves journal entries, and `character mail` lists mail headers. Wallet
 transactions accept the documented `from_id` cursor explicitly. Replace
 `YOUR_TRANSACTION_ID` with a returned transaction ID to request older entries;
-automatic cursor pagination is not implemented. `character get character_id=...` is a public
+automatic legacy ID pagination is not implemented. `character get character_id=...` is a public
 lookup and does not attach bearer credentials.
 
 The plural `characters` family continues to manage local profiles. No shortcut
@@ -166,10 +166,11 @@ eve api get /markets/10000002/orders order_type=sell type_id=34 \
 ```
 
 `--page N` supplies the documented `page` query parameter. `--all-pages` supports
-array endpoints with page-number parameters and `X-Pages` response headers.
-Pagination starts at page 1, runs sequentially, and defaults to at most 100 pages
-(hard maximum 1000). A response is limited to 32 MiB and an aggregate to 64 MiB.
-Failures emit no partial result. Cursor pagination is explicitly unsupported.
+array endpoints with page-number parameters and `X-Pages` response headers, plus
+modern cursor envelopes described below. Numbered pagination starts at page 1.
+Requests run sequentially and default to at most 100 pages (hard maximum 1000).
+A response is limited to 32 MiB; raw aggregate bytes and the serialized result are
+limited to 64 MiB. Failures emit no partial result.
 JSONL is emitted after successful aggregation, not streamed. Table output accepts
 objects, arrays of objects, and scalar arrays. A response containing one array of
 objects (such as character skills) is displayed as rows with scalar metadata
@@ -193,6 +194,51 @@ Exit codes are stable:
 Cobra provides `eve completion bash`, `zsh`, `fish`, and `powershell`. API operation
 and parameter completions are derived from the same registry. Use standard `--`
 to stop flag parsing.
+
+### Cursor pagination
+
+Modern cursor listings support `--all-pages` through both the universal API and
+read shortcuts:
+
+```sh
+eve api get /freelance-jobs limit=100 --all-pages --max-pages 20
+eve corporation projects corporation_id=YOUR_CORPORATION_ID \
+  --all-pages --max-pages 20 --output jsonl
+# Continue forward from a token returned by an earlier single-page request:
+eve api get /freelance-jobs after='OPAQUE_CURSOR' limit=100 \
+  --all-pages --max-pages 20
+```
+
+The CLI discovers supported envelopes from the operation's response schema: a
+`cursor` object, exactly one record array, and a required string or integer `id`
+on each record. Unsupported or ambiguous envelopes require single-page requests;
+there is no endpoint allowlist or guessed record-field name.
+
+Following [CCP's cursor contract](https://developers.eveonline.com/docs/services/esi/pagination/cursor-based/),
+an initial scan follows `before` to older records. Supplying `after` selects a
+forward scan; supplying both is rejected. Tokens are passed back unchanged as
+URL-encoded query values. An empty record array ends the scan. Duplicate IDs keep
+the first version during backward scans and the last version during forward
+scans. Result ordering follows first appearance across fetched pages.
+
+With `--all-pages`, the record array is extracted and aggregated. JSON emits one
+array, JSONL emits records after a successful scan, and table/Markdown/`--jq`
+receive that same array. Cursor metadata is omitted from exports. Ordinary
+single-page requests preserve their original envelopes and cursor tokens; use
+those requests when maintaining synchronization checkpoints.
+
+`--max-pages` counts every request, including the empty terminal page. Reaching
+the cap while a nonempty page still has a next cursor is a failure, not a
+successful truncated export. Repeated cursors, missing cursors on nonempty pages,
+malformed envelopes, invalid record IDs, cancellation during aggregation, and
+later API failures emit no partial stdout and return pagination exit code 7.
+First-request failures retain their usual exit codes. Byte limits are shared
+with numbered pagination. Authentication, request filters, caching policy, and
+the original trusted ESI host are retained on subsequent requests.
+
+Legacy [from-ID pagination](https://developers.eveonline.com/docs/services/esi/pagination/from-id/)
+and mail's `last_mail_id` remain manual. `--page` only applies to numbered routes;
+it cannot be combined with modern cursor aggregation.
 
 ## Filter and reshape JSON with jq
 
@@ -533,7 +579,7 @@ The store uses an `.auth-lock` directory. After an abnormal process termination,
 confirm no `eve` process is running before removing a stale lock beside the config
 file. Normal completion and cancellation release it automatically.
 
-Current limitations include cursor pagination, fuller JSON Schema validation,
+Current limitations include automatic legacy ID pagination, fuller JSON Schema validation,
 persistent authenticated caching, rate-limit coordination, and
 release signing/packaging. ESI only supports the actions present in the official
 specification; the CLI cannot edit skill queues or fly ships through invented API

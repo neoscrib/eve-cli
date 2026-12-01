@@ -324,9 +324,24 @@ YAML is not implemented. Diagnostics go to stderr, leaving JSON stdout suitable
 for scripts. Embedded `--jq` needs no separate executable; the first example uses
 an external `jq` installation.
 
-Use `--page N` for one page, or `--all-pages --max-pages N` for a bounded array
-aggregate on supported endpoints. The default maximum is 100 pages. Cursor
-pagination is not supported, and a failed aggregate emits no partial result.
+Use `--page N` for a numbered page, or `--all-pages --max-pages N` to collect a
+bounded aggregate. Page-number routes use `X-Pages`; modern cursor routes follow
+the documented `before`/`after` tokens:
+
+```sh
+eve api get /freelance-jobs limit=100 --all-pages --max-pages 20
+eve corporation projects corporation_id=YOUR_CORPORATION_ID --all-pages --max-pages 20
+```
+
+Cursor scans walk backwards by default, or forwards when you supply `after=TOKEN`.
+`--all-pages` extracts the record array from a cursor envelope and returns one
+combined array (or one record per line with JSONL). Single-page requests retain
+the envelope and its cursor tokens; use those when saving sync checkpoints.
+
+The default maximum is 100 pages, with a hard maximum of 1000. Cursor scans count
+the empty terminal page toward that limit. Limits, malformed pages, repeated
+cursors, or later request failures emit no partial result. Legacy `from_id` and
+`last_mail_id` pagination still requires manual requests.
 See the [reference](docs/reference.md#output-and-automation) for exit codes.
 
 ### Find NPC mission agents
@@ -395,7 +410,7 @@ from the bundled specification; `api list` and `api describe` work offline.
 
 The reviewed compatibility date is **2026-08-18**. The CLI does not automatically
 advance it; see [specification updates](docs/reference.md#specification-and-compatibility-policy).
-Other current limitations include cursor pagination, full JSON Schema validation,
+Other current limitations include automatic legacy ID pagination, full JSON Schema validation,
 and persistent private-response caching. ESI does not expose your subscription
 state, and agent eligibility calculations cannot prove every in-game restriction.
 

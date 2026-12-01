@@ -3,12 +3,15 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"strconv"
+
 	"github.com/neoscrib/eve-cli/internal/esi"
 	"github.com/neoscrib/eve-cli/internal/output"
 	"github.com/spf13/cobra"
-	"net/url"
-	"strconv"
 )
+
+const maxAggregateBytes = 64 << 20
 
 func paginate(cmd *cobra.Command, c *esi.Client, req esi.Request, first esi.Response, o *options, render ...func([]byte) error) error {
 	pages := 1
@@ -22,6 +25,9 @@ func paginate(cmd *cobra.Command, c *esi.Client, req esi.Request, first esi.Resp
 	if pages > o.maxPages {
 		return fmt.Errorf("pagination requires %d pages, exceeds --max-pages %d; no partial output emitted", pages, o.maxPages)
 	}
+	if len(first.Body) > maxAggregateBytes {
+		return fmt.Errorf("aggregate response exceeds 64 MiB; no partial output emitted")
+	}
 	v, e := esi.Decode(first.Body)
 	if e != nil {
 		return e
@@ -32,6 +38,9 @@ func paginate(cmd *cobra.Command, c *esi.Client, req esi.Request, first esi.Resp
 	}
 	totalBytes := len(first.Body)
 	for page := 2; page <= pages; page++ {
+		if err := cmd.Context().Err(); err != nil {
+			return err
+		}
 		u, _ := url.Parse(req.URL)
 		q := u.Query()
 		q.Set("page", strconv.Itoa(page))
@@ -42,7 +51,7 @@ func paginate(cmd *cobra.Command, c *esi.Client, req esi.Request, first esi.Resp
 			return fmt.Errorf("pagination failed on page %d: %w; no partial output emitted", page, e)
 		}
 		totalBytes += len(response.Body)
-		if totalBytes > 64<<20 {
+		if totalBytes > maxAggregateBytes {
 			return fmt.Errorf("aggregate response exceeds 64 MiB; no partial output emitted")
 		}
 		v, e := esi.Decode(response.Body)
@@ -55,9 +64,19 @@ func paginate(cmd *cobra.Command, c *esi.Client, req esi.Request, first esi.Resp
 		}
 		all = append(all, a...)
 	}
+	return writePaginated(cmd, o, all, render...)
+}
+
+func writePaginated(cmd *cobra.Command, o *options, all []any, render ...func([]byte) error) error {
+	if err := cmd.Context().Err(); err != nil {
+		return err
+	}
 	b, e := json.Marshal(all)
 	if e != nil {
 		return e
+	}
+	if len(b) > maxAggregateBytes {
+		return fmt.Errorf("aggregate response exceeds 64 MiB; no partial output emitted")
 	}
 	if len(render) > 0 {
 		return render[0](b)

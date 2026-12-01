@@ -187,7 +187,7 @@ func addReadRequestFlags(c *cobra.Command, o *options) {
 	flags.StringArrayVar(&o.headers, "header", nil, "Explicit header key=value; Authorization is forbidden")
 	flags.BoolVar(&o.dryRun, "dry-run", false, "Validate and print request without sending")
 	flags.IntVar(&o.page, "page", 0, "Page number for documented page parameters")
-	flags.BoolVar(&o.allPages, "all-pages", false, "Collect array responses using X-Pages (bounded)")
+	flags.BoolVar(&o.allPages, "all-pages", false, "Collect records using documented page-number or before/after pagination (bounded)")
 	flags.IntVar(&o.maxPages, "max-pages", 100, "Maximum pages to retrieve (1-1000)")
 }
 
@@ -278,26 +278,11 @@ func invoke(cmd *cobra.Command, r *spec.Registry, o *options, method string, arg
 	if o.page > 0 {
 		pairs = append(pairs, esi.Pair{Key: "query.page", Value: fmt.Sprint(o.page)})
 	}
+	var paging paginationPlan
 	if o.allPages {
-		hasPage := false
-		for _, p := range op.Parameters {
-			if p.Name == "page" && p.In == "query" {
-				hasPage = true
-			}
-		}
-		if !hasPage {
-			return fmt.Errorf("operation does not document page-number pagination; cursor pagination is not yet supported")
-		}
-		if op.Method != "GET" {
-			return fmt.Errorf("pagination requires GET")
-		}
-		for _, p := range pairs {
-			if (p.Key == "page" || p.Key == "query.page") && p.Value != "1" {
-				return fmt.Errorf("--all-pages must start at page 1")
-			}
-		}
-		if o.page > 1 {
-			return fmt.Errorf("--all-pages must start at page 1")
+		paging, e = preparePagination(r, op, pairs, o)
+		if e != nil {
+			return e
 		}
 	}
 	if o.body != "" && o.bodyFile != "" {
@@ -373,7 +358,13 @@ func invoke(cmd *cobra.Command, r *spec.Registry, o *options, method string, arg
 	if !o.allPages {
 		return writeAPIResponse(cmd, response.Body, r, op, o, client, req)
 	}
-	if e := paginate(cmd, client, req, response, o, func(b []byte) error { return writeAPIResponse(cmd, b, r, op, o, client, req) }); e != nil {
+	render := func(b []byte) error { return writeAPIResponse(cmd, b, r, op, o, client, req) }
+	if paging.cursor != nil {
+		e = paginateCursor(cmd, client, req, response, o, r, paging, render)
+	} else {
+		e = paginate(cmd, client, req, response, o, render)
+	}
+	if e != nil {
 		return &Failure{Code: 7, Err: e}
 	}
 	return nil
