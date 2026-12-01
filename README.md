@@ -484,7 +484,7 @@ npm ci
 npm run docs:dev
 ```
 
-Documentation needs Node 24 or newer and Go; the CLI itself does not need Node.
+Documentation needs Node 26 or newer and Go; the CLI itself does not need Node.
 See [documentation maintenance and Pages deployment](docs/documentation.md).
 
 For release tags, image publishing, and version policy, see the
