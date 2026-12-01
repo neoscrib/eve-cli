@@ -143,14 +143,46 @@ selected profile for protected operations. Public requests do not attach tokens.
 Object bodies also accept the explicit `body.field=value` namespace described
 below. Complete bodies supplied through `--body` or `--body-file` use JSON syntax,
 including quotes around JSON strings; numeric IDs retain integer precision.
-Required parameters, enum values, basic types, object required fields,
-array item schemas, and common schema constraints are validated. This is not a
-complete JSON Schema 2020-12 validator; advanced unevaluated/conditional schema
-keywords are not yet enforced.
+Required parameters and JSON bodies are validated against their schemas using
+JSON Schema 2020-12, with format assertions enabled. See the validation policy
+below for supported formats and operational limits.
 
 Explicit `api post`, `api put`, `api delete`, and `api call` invocations authorize
 that API request without a confirmation prompt. Inspect writes with `--dry-run`.
 Write methods are not retried. Protected writes require the selected character and the documented scopes. No arbitrary host or unregistered raw-path mode is available.
+
+### Schema validation and coverage
+
+The CLI uses a pinned [JSON Schema validator](https://github.com/santhosh-tekuri/jsonschema)
+with draft 2020-12 semantics. Validation includes exact numeric bounds and
+multiples, enums/const, array uniqueness, nested required fields, typed additional
+properties, compositions, conditional/dependent rules, and unevaluated properties.
+For uniqueness and enum comparisons, `1` and `1.0` are the same numeric value;
+adjacent large integer IDs remain distinct. Schema numbers and body numbers retain
+decimal precision rather than passing through floating-point conversions.
+
+Known string formats, including UUID, date, and date-time, are asserted. OpenAPI
+`int32`/`int64` ranges and finite `double` values are also checked. Unknown formats
+remain annotations. Positional integer parameters and integer `body.field`
+assignments retain the CLI's signed 64-bit integer-literal syntax. Complete JSON
+bodies use JSON Schema's mathematical integer semantics, within any documented
+format/range constraints. Defaults are never filled automatically.
+
+All schema loading is local: validation cannot fetch an external schema or read
+an arbitrary file. Compiled validators are reused within a registry. Schema or
+value nesting is limited to 64 levels; numeric literals are limited to 1024
+characters and exponent magnitude 4096. These bounds limit validation work.
+Patterns use Go's regular-expression engine; unsupported regex syntax or invalid
+schemas produce an explicit validation error. Error diagnostics name the JSON
+path and failed rule without echoing the rejected value.
+
+Offline conformance tests enumerate every operation in the bundled snapshot and
+require a successful representative request with all path/query/header parameters
+and body properties, including optional ones. They check operation resolution,
+description, URL/header/body serialization, and rejection of missing required
+inputs. A validation failure is never counted as successful endpoint coverage.
+The tests build requests only: they do not contact ESI or perform game writes,
+and schema validity does not prove character permissions or game-specific rules.
 
 ### Body field arguments
 
@@ -718,7 +750,7 @@ The store uses an `.auth-lock` directory. After an abnormal process termination,
 confirm no `eve` process is running before removing a stale lock beside the config
 file. Normal completion and cancellation release it automatically.
 
-Current limitations include fuller JSON Schema validation,
+Current limitations include unsupported regex/custom-schema dialects,
 persistent authenticated caching, rate-limit coordination, and
 release signing/attestations. Native packaging is covered in the
 [release guide](releasing.md#native-release-packages). ESI only supports the actions present in the official

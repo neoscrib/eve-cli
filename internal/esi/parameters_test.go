@@ -86,6 +86,17 @@ func TestJSONBodies(t *testing.T) {
 		}
 	}
 }
+
+func TestBooleanBodySchemasAreNotIgnored(t *testing.T) {
+	r := registry(t)
+	for _, allowed := range []bool{false, true} {
+		op := spec.Operation{ID: "synthetic", Method: "POST", Path: "/test", Body: spec.Object{"required": true, "content": spec.Object{"application/json": spec.Object{"schema": allowed}}}}
+		_, err := Build(r, op, nil, nil, []byte(`{"id":1}`), spec.CompatibilityDate)
+		if (err == nil) != allowed {
+			t.Fatal("boolean body schema ignored", allowed, err)
+		}
+	}
+}
 func TestValidation(t *testing.T) {
 	r := registry(t)
 	s := spec.Object{"type": "object", "required": []any{"id"}, "additionalProperties": false, "properties": spec.Object{"id": spec.Object{"type": "integer"}, "name": spec.Object{"type": "string", "pattern": "^[a-z]+$"}}}

@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 )
@@ -49,151 +48,7 @@ func Decode(b []byte) (any, error) {
 	}
 	return v, nil
 }
-func Validate(r *spec.Registry, s spec.Object, v any) error { return validate(r, s, v, 0) }
-func validate(r *spec.Registry, s spec.Object, v any, depth int) error {
-	if depth > 64 {
-		return fmt.Errorf("schema nesting exceeds limit")
-	}
-	var e error
-	s, e = r.Resolve(s)
-	if e != nil {
-		return e
-	}
-	for _, kind := range []string{"allOf", "anyOf", "oneOf"} {
-		if list, ok := s[kind].([]any); ok {
-			n := 0
-			for _, sub := range list {
-				if validate(r, sub.(map[string]any), v, depth+1) == nil {
-					n++
-				}
-			}
-			if (kind == "allOf" && n != len(list)) || (kind == "anyOf" && n == 0) || (kind == "oneOf" && n != 1) {
-				return fmt.Errorf("value does not satisfy %s", kind)
-			}
-		}
-	}
-	if values, ok := s["enum"].([]any); ok {
-		b, _ := json.Marshal(v)
-		found := false
-		for _, x := range values {
-			a, _ := json.Marshal(x)
-			if bytes.Equal(a, b) {
-				found = true
-			}
-		}
-		if !found {
-			return fmt.Errorf("value must be one of %v", values)
-		}
-	}
-	typ := spec.String(s, "type")
-	if types, ok := s["type"].([]any); ok {
-		for _, t := range types {
-			cp := spec.Object{}
-			for k, x := range s {
-				cp[k] = x
-			}
-			cp["type"] = t
-			if validate(r, cp, v, depth+1) == nil {
-				return nil
-			}
-		}
-		return fmt.Errorf("unexpected value type")
-	}
-	switch typ {
-	case "null":
-		if v != nil {
-			return fmt.Errorf("expected null")
-		}
-	case "string":
-		str, ok := v.(string)
-		if !ok {
-			return fmt.Errorf("expected string")
-		}
-		if pattern := spec.String(s, "pattern"); pattern != "" {
-			re, e := regexp.Compile(pattern)
-			if e != nil {
-				return fmt.Errorf("unsupported schema pattern")
-			}
-			if !re.MatchString(str) {
-				return fmt.Errorf("string does not match pattern")
-			}
-		}
-		if min, ok := s["minLength"].(float64); ok && len([]rune(str)) < int(min) {
-			return fmt.Errorf("string too short")
-		}
-		if max, ok := s["maxLength"].(float64); ok && len([]rune(str)) > int(max) {
-			return fmt.Errorf("string too long")
-		}
-
-	case "integer", "number":
-		num, ok := v.(json.Number)
-		if !ok {
-			return fmt.Errorf("expected %s", typ)
-		}
-		if typ == "integer" {
-			if n, e := num.Int64(); e != nil {
-				return fmt.Errorf("expected signed 64-bit integer")
-			} else if spec.String(s, "format") == "int32" && (n < -2147483648 || n > 2147483647) {
-				return fmt.Errorf("expected signed 32-bit integer")
-			}
-		}
-		f, e := num.Float64()
-		if e != nil {
-			return e
-		}
-		if min, ok := s["minimum"].(float64); ok && f < min {
-			return fmt.Errorf("value below minimum %v", min)
-		}
-		if max, ok := s["maximum"].(float64); ok && f > max {
-			return fmt.Errorf("value above maximum %v", max)
-		}
-	case "boolean":
-		if _, ok := v.(bool); !ok {
-			return fmt.Errorf("expected boolean")
-		}
-	case "array":
-		a, ok := v.([]any)
-		if !ok {
-			return fmt.Errorf("expected array")
-		}
-		if min, ok := s["minItems"].(float64); ok && len(a) < int(min) {
-			return fmt.Errorf("too few items")
-		}
-		if max, ok := s["maxItems"].(float64); ok && len(a) > int(max) {
-			return fmt.Errorf("too many items")
-		}
-		for _, x := range a {
-			if item, ok := s["items"].(map[string]any); ok {
-				if e := validate(r, item, x, depth+1); e != nil {
-					return e
-				}
-			}
-		}
-	case "object":
-		obj, ok := v.(map[string]any)
-		if !ok {
-			return fmt.Errorf("expected object")
-		}
-		if required, ok := s["required"].([]any); ok {
-			for _, k := range required {
-				if _, ok := obj[k.(string)]; !ok {
-					return fmt.Errorf("missing body field %s", k)
-				}
-			}
-		}
-		props, _ := s["properties"].(map[string]any)
-		for k, x := range obj {
-			if sub, ok := props[k].(map[string]any); ok {
-				if e := validate(r, sub, x, depth+1); e != nil {
-					return fmt.Errorf("%s: %w", k, e)
-				}
-			} else if s["additionalProperties"] == false {
-				return fmt.Errorf("unknown body field %s", k)
-			}
-		}
-	}
-	return nil
-}
+func Validate(r *spec.Registry, s any, v any) error { return r.Validate(s, v) }
 func scalar(r *spec.Registry, s spec.Object, value string) (any, error) {
 	s, e := r.Resolve(s)
 	if e != nil {
@@ -202,7 +57,16 @@ func scalar(r *spec.Registry, s spec.Object, value string) (any, error) {
 	var v any = value
 	switch spec.String(s, "type") {
 	case "integer", "number":
-		v = json.Number(value)
+		if !json.Valid([]byte(value)) {
+			return nil, fmt.Errorf("expected a JSON number")
+		}
+		number := json.Number(value)
+		if spec.String(s, "type") == "integer" {
+			if _, err := number.Int64(); err != nil {
+				return nil, fmt.Errorf("expected signed 64-bit integer")
+			}
+		}
+		v = number
 	case "boolean":
 		if value != "true" && value != "false" {
 			return nil, fmt.Errorf("expected true or false")
@@ -276,7 +140,7 @@ func Build(r *spec.Registry, op spec.Operation, paths map[string]string, pairs [
 				a = append(a, x)
 			}
 			if e := Validate(r, s, a); e != nil {
-				return req, e
+				return req, fmt.Errorf("%s: %w; use eve api describe %s", p.Name, e, op.ID)
 			}
 		} else {
 			if _, e := scalar(r, s, vs[0]); e != nil {
@@ -333,9 +197,9 @@ func Build(r *spec.Registry, op spec.Operation, paths map[string]string, pairs [
 			if e != nil {
 				return req, e
 			}
-			s, _ := media["schema"].(map[string]any)
+			s := media["schema"]
 			if e := Validate(r, s, v); e != nil {
-				return req, e
+				return req, fmt.Errorf("request body: %w; use eve api describe %s", e, op.ID)
 			}
 			req.Body = body
 			req.Header.Set("Content-Type", "application/json")

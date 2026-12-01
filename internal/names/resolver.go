@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/neoscrib/eve-cli/internal/esi"
@@ -213,7 +214,7 @@ func (r *Resolver) Resolve(ctx context.Context, keys []Key) (map[Key]string, Rep
 			media, _ := content["application/json"].(map[string]any)
 			schema, _ := media["schema"].(map[string]any)
 			if s, e := r.Registry.Resolve(schema); e == nil {
-				if n, ok := s["maxItems"].(float64); ok && n > 0 && n < 1000 {
+				if n, err := strconv.Atoi(fmt.Sprint(s["maxItems"])); err == nil && n > 0 && n < 1000 {
 					batchSize = int(n)
 				}
 			}

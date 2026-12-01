@@ -2,9 +2,11 @@
 package spec
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 )
@@ -36,7 +38,11 @@ type Operation struct {
 	Security    []map[string][]string `json:"security,omitempty"`
 	Responses   Object                `json:"responses"`
 }
+
+// Registry documents and schemas are immutable after loading. Load a new registry
+// when updating the specification. Validation caches belong to that registry.
 type Registry struct {
+	validation validationCache
 	Document   Object
 	Operations []Operation
 }
@@ -50,7 +56,7 @@ func Bundled() (*Registry, error) {
 }
 func Load(b []byte) (*Registry, error) {
 	r := &Registry{}
-	if e := json.Unmarshal(b, &r.Document); e != nil {
+	if e := decodeJSON(b, &r.Document); e != nil {
 		return nil, e
 	}
 	if !strings.HasPrefix(String(r.Document, "openapi"), "3.") {
@@ -78,7 +84,7 @@ func Load(b []byte) (*Registry, error) {
 			}
 			data, _ := json.Marshal(v)
 			var op Operation
-			if e := json.Unmarshal(data, &op); e != nil {
+			if e := decodeJSON(data, &op); e != nil {
 				return nil, e
 			}
 			if op.ID == "" {
@@ -105,7 +111,7 @@ func Load(b []byte) (*Registry, error) {
 				}
 				b, _ := json.Marshal(resolved)
 				var par Parameter
-				if e = json.Unmarshal(b, &par); e != nil {
+				if e = decodeJSON(b, &par); e != nil {
 					return nil, e
 				}
 				op.Parameters = append(op.Parameters, par)
@@ -202,4 +208,18 @@ func (r *Registry) Find(selector, method string) (Operation, map[string]string, 
 		return Operation{}, nil, fmt.Errorf("ambiguous path %q; specify an operation ID or HTTP method", selector)
 	}
 	return Operation{}, nil, fmt.Errorf("unknown operation %q; use eve api list", selector)
+}
+
+// Decode schema numbers exactly, including bounds above 2^53.
+func decodeJSON(data []byte, target any) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return fmt.Errorf("specification must contain exactly one JSON value")
+	}
+	return nil
 }

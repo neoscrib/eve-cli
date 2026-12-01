@@ -97,5 +97,14 @@ func bodyScalar(r *spec.Registry, schema spec.Object, text string) (any, error) 
 	if err != nil {
 		return nil, fmt.Errorf("expected a JSON %s", spec.String(schema, "type"))
 	}
+	if spec.String(schema, "type") == "integer" {
+		number, ok := value.(json.Number)
+		if !ok {
+			return nil, fmt.Errorf("expected signed 64-bit integer")
+		}
+		if _, err := number.Int64(); err != nil {
+			return nil, fmt.Errorf("expected signed 64-bit integer")
+		}
+	}
 	return value, Validate(r, schema, value)
 }

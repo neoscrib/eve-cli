@@ -464,8 +464,9 @@ from the bundled specification; `api list` and `api describe` work offline.
 
 The reviewed compatibility date is **2026-08-18**. The CLI does not automatically
 advance it; see [specification updates](docs/reference.md#specification-and-compatibility-policy).
-Other current limitations include full JSON Schema validation,
-and persistent private-response caching. ESI does not expose your subscription
+Schema validation covers JSON Schema 2020-12 with documented
+[format, regex, and resource limits](docs/reference.md#schema-validation-and-coverage).
+Persistent private-response caching is not implemented. ESI does not expose your subscription
 state, and agent eligibility calculations cannot prove every in-game restriction.
 
 ## Development
