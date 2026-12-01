@@ -13,7 +13,7 @@ This is an independent community project, not an official CCP Games product.
 
 ## Get started
 
-- [Install from source](#install-from-source) or [run with Docker](#run-with-docker).
+- [Download a release](#install-a-release-binary), [install from source](#install-from-source), or [run with Docker](#run-with-docker).
 - Try a public request: `eve api get /status`.
 - [Log in](#log-in-to-your-character) to access your character's data.
 - See the [command reference](docs/reference.md) for detailed options and behavior.
@@ -22,6 +22,39 @@ This is an independent community project, not an official CCP Games product.
 public client ID and uses EVE SSO's
 [Authorization Code with PKCE flow](https://developers.eveonline.com/docs/services/sso/#authorization-code-with-pkce).
 No client secret is needed. Public API requests need no login.
+
+## Install a release binary
+
+Download an available version from [GitHub Releases](https://github.com/neoscrib/eve-cli/releases),
+along with its `SHA256SUMS` file. If no release has been published yet, use the
+[source installation](#install-from-source) below.
+
+Choose the archive for your operating system and CPU:
+
+| System | Archive suffix |
+| --- | --- |
+| Linux, Intel/AMD 64-bit | `linux_amd64.tar.gz` |
+| Linux, ARM 64-bit | `linux_arm64.tar.gz` |
+| macOS, Intel | `darwin_amd64.tar.gz` |
+| macOS, Apple silicon | `darwin_arm64.tar.gz` |
+| Windows, Intel/AMD 64-bit | `windows_amd64.zip` |
+| Windows, ARM 64-bit | `windows_arm64.zip` |
+
+Files are named `eve-cli_VERSION_SYSTEM_ARCH` with the extension above. Compute
+the archive's SHA-256 hash and compare it with its entry in `SHA256SUMS`:
+
+```sh
+# Linux (replace VERSION with the downloaded version):
+sha256sum eve-cli_VERSION_linux_amd64.tar.gz
+# macOS:
+shasum -a 256 eve-cli_VERSION_darwin_arm64.tar.gz
+```
+
+On PowerShell, use `Get-FileHash .\eve-cli_VERSION_windows_amd64.zip -Algorithm SHA256`.
+Extract the archive into a new directory, place `eve` (`eve.exe` on Windows) in a
+directory on your `PATH`, and run `eve version` followed by `eve api get /status`.
+Archives include the README and command reference. Binaries are unsigned; checksums
+detect changes to the downloaded files and are not code signatures.
 
 ## Install from source
 
@@ -439,7 +472,8 @@ state, and agent eligibility calculations cannot prove every in-game restriction
 
 `make check` runs tests, vet, and race checks without live EVE credentials.
 CI also checks Linux, macOS, and Windows. Build with `make build`, or use
-`make release VERSION=0.1.0` for cross-platform binaries.
+`make package VERSION=0.1.0` for release archives and checksums in a new `dist/`
+directory. `make release VERSION=0.1.0` retains the original three raw-binary builds.
 
 For release tags, image publishing, and version policy, see the
 [maintainer release guide](docs/releasing.md). Detailed command behavior is in the

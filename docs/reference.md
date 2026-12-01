@@ -684,7 +684,8 @@ file. Normal completion and cancellation release it automatically.
 
 Current limitations include fuller JSON Schema validation,
 persistent authenticated caching, rate-limit coordination, and
-release signing/packaging. ESI only supports the actions present in the official
+release signing/attestations. Native packaging is covered in the
+[release guide](releasing.md#native-release-packages). ESI only supports the actions present in the official
 specification; the CLI cannot edit skill queues or fly ships through invented API
 operations.
 
