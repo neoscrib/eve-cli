@@ -4,6 +4,37 @@ See the [README](../README.md) for installation, first login, and Docker setup.
 This reference covers parameter handling, output, configuration, authentication,
 and NPC agent discovery in more detail.
 
+## Character shortcuts
+
+```sh
+eve character skills --output table
+eve character skillqueue --output table
+eve character wallet --compact
+eve character assets page=2 --character 'Your Pilot Name'
+eve character assets --all-pages --max-pages 20
+eve character portrait character_id=12345678
+eve character --help
+```
+
+The singular `character` family discovers unambiguous, direct GET resources at
+`/characters/{character_id}/<resource>` in the loaded specification. Resource
+underscores become hyphens in command names, such as `agents-research`. A spec
+update can add, remove, or change a shortcut; its operation ID, parameters, and
+security requirements always come from that registry. Conflicting normalized
+names are omitted rather than resolved arbitrarily. `eve api` remains available
+for every documented operation, including nested resources and writes.
+
+Shortcuts preserve the generic dispatcher's behavior and output. Use positional
+`param=value` arguments, `--character` for profile selection, `--dry-run` for a
+redacted preview, and `--output`/`--jq` for formatting and filtering. Pagination
+flags only work when documented by the underlying operation. Public lookups need
+an explicit character ID or `--character`; protected lookups default to the active
+profile. Each shortcut's `--help` includes its method/path, operation ID, scopes,
+and path/query parameter types. Parameter completion is available offline.
+
+The plural `characters` family continues to manage local profiles. No shortcut
+can modify the skill queue; its documented ESI operation is read-only.
+
 ## Discover and call the API
 
 ```sh
@@ -438,7 +469,7 @@ confirm no `eve` process is running before removing a stale lock beside the conf
 file. Normal completion and cancellation release it automatically.
 
 Current limitations include cursor pagination, fuller JSON Schema validation,
-persistent authenticated caching, rate-limit coordination, ergonomic operation aliases, and
+persistent authenticated caching, rate-limit coordination, corporation/market/universe shortcuts, and
 release signing/packaging. ESI only supports the actions present in the official
 specification; the CLI cannot edit skill queues or fly ships through invented API
 operations.

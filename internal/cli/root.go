@@ -145,11 +145,7 @@ func newCommand(out, errOut io.Writer, d dependencies) (*cobra.Command, error) {
 		flags := c.Flags()
 		flags.StringVar(&o.body, "body", "", "JSON request body")
 		flags.StringVar(&o.bodyFile, "body-file", "", "Read JSON body from file, or - for stdin")
-		flags.StringArrayVar(&o.headers, "header", nil, "Explicit header key=value; Authorization is forbidden")
-		flags.BoolVar(&o.dryRun, "dry-run", false, "Validate and print request without sending")
-		flags.IntVar(&o.page, "page", 0, "Page number for documented page parameters")
-		flags.BoolVar(&o.allPages, "all-pages", false, "Collect array responses using X-Pages (bounded)")
-		flags.IntVar(&o.maxPages, "max-pages", 100, "Maximum pages to retrieve (1-1000)")
+		addReadRequestFlags(c, o)
 		c.ValidArgsFunction = func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 			choices := []string{}
 			if len(args) == 0 {
@@ -177,12 +173,23 @@ func newCommand(out, errOut io.Writer, d dependencies) (*cobra.Command, error) {
 		api.AddCommand(c)
 	}
 	addAuth(root, r, o)
+	addCharacter(root, r, o)
 	addAgents(root, r, o)
 	addConfig(root, out, o)
 	addSpec(api, o)
 	addNameCache(root, r, o)
 	return root, nil
 }
+
+func addReadRequestFlags(c *cobra.Command, o *options) {
+	flags := c.Flags()
+	flags.StringArrayVar(&o.headers, "header", nil, "Explicit header key=value; Authorization is forbidden")
+	flags.BoolVar(&o.dryRun, "dry-run", false, "Validate and print request without sending")
+	flags.IntVar(&o.page, "page", 0, "Page number for documented page parameters")
+	flags.BoolVar(&o.allPages, "all-pages", false, "Collect array responses using X-Pages (bounded)")
+	flags.IntVar(&o.maxPages, "max-pages", 100, "Maximum pages to retrieve (1-1000)")
+}
+
 func invoke(cmd *cobra.Command, r *spec.Registry, o *options, method string, args []string) error {
 	if e := validateNameOptions(o); e != nil {
 		return e

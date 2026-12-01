@@ -55,8 +55,8 @@ Authorize your character with the permissions needed for your commands:
 
 ```sh
 eve auth login --scopes esi-skills.read_skills.v1,esi-skills.read_skillqueue.v1
-eve api call GetCharactersCharacterIdSkills --output table
-eve api call GetCharactersCharacterIdSkillqueue --output table
+eve character skills --output table
+eve character skillqueue --output table
 ```
 
 Login opens your system browser, asks you to choose a character and approve the
@@ -74,7 +74,7 @@ eve auth scopes
 eve api describe GetCharactersCharacterIdSkills
 eve characters list
 eve characters use 'Your Pilot Name'
-eve api call GetCharactersCharacterIdSkills --character 'Your Pilot Name'
+eve character skills --character 'Your Pilot Name'
 eve auth status
 ```
 
@@ -185,7 +185,7 @@ eve_docker auth login --manual --no-browser \
   --scopes esi-skills.read_skills.v1,esi-skills.read_skillqueue.v1
 
 eve_docker characters list
-eve_docker api call GetCharactersCharacterIdSkills --output table
+eve_docker character skills --output table
 ```
 
 The bundled client ID and callback work in Docker too; no developer application
@@ -207,6 +207,32 @@ as you would account credentials. Token refresh needs write access, so a read-on
 configuration mount is insufficient.
 
 ## Common commands
+
+### Character shortcuts
+
+```sh
+eve character --help
+eve character skills --output table
+eve character skillqueue --output table
+eve character wallet
+eve character assets --all-pages --max-pages 20
+eve character skillqueue --character 'Your Pilot Name' --output md
+eve character assets --help
+```
+
+`character` (singular) reads character data; `characters` (plural) manages your
+saved profiles. Shortcuts are discovered from direct character GET routes in the
+loaded specification, including skills, skill queue, wallet, assets, location,
+ship, and standings. Required scopes, parameter types, and available shortcuts
+appear in help and shell completion. Enable the appropriate scopes with
+`eve auth login` before accessing each protected resource.
+
+These commands use the same dispatcher as `eve api call`, including character
+selection, token refresh, validation, pagination, `--dry-run`, `--jq`, and output
+formats. JSON remains the default. Public character lookups such as `portrait`
+require an explicit `character_id=...` or `--character`; protected lookups use the
+active profile by default. Nested resources and write operations remain available
+through `eve api`. Skill queue access is read-only.
 
 ### Discover operations and supply parameters
 
