@@ -382,6 +382,7 @@ func invoke(cmd *cobra.Command, r *spec.Registry, o *options, method string, arg
 			return &Failure{Code: 4, Err: fmt.Errorf("refreshed token lacks required scopes; reauthorize with eve auth login --scopes <required-scopes>")}
 		}
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
+		req.RateIdentity = cfg.ClientID + ":" + current.ID
 	}
 	if o.verbose && !o.quiet {
 		fmt.Fprintf(cmd.ErrOrStderr(), "%s %s (%s)\n", op.Method, op.Path, op.ID)

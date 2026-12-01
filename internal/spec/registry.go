@@ -37,6 +37,13 @@ type Operation struct {
 	Body        Object                `json:"requestBody,omitempty"`
 	Security    []map[string][]string `json:"security,omitempty"`
 	Responses   Object                `json:"responses"`
+	RateLimit   *RateLimit            `json:"x-rate-limit,omitempty"`
+}
+
+type RateLimit struct {
+	Group     string `json:"group"`
+	Window    string `json:"window-size"`
+	MaxTokens int64  `json:"max-tokens"`
 }
 
 // Registry documents and schemas are immutable after loading. Load a new registry

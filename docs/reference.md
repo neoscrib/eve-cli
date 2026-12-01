@@ -583,8 +583,44 @@ are bounded to three attempts for 420/429/5xx, honor Retry-After, and otherwise 
 jittered exponential backoff. Delays beyond 60 seconds return retry guidance.
 Transport failures are returned directly. Redirects are refused, and dispatch is
 restricted to `https://esi.evetech.net`. Cancellation propagates through requests
-and backoff. Persistent cache storage and coordinated rate-limit buckets remain
-future work.
+and backoff. Persistent HTTP cache storage remains future work.
+
+### Rate-limit cooldowns
+
+Each shared ESI client permits at most four network requests in flight, including
+retries. Pagination and name lookups using that client share its cooldown state.
+Fresh cache hits need no network slot and remain available during a cooldown.
+
+The client follows CCP's [bucket rate-limit contract](https://developers.eveonline.com/docs/services/esi/rate-limiting/)
+and [global error-limit headers](https://developers.eveonline.com/docs/services/esi/best-practices/):
+
+- The official specification's `x-rate-limit.group` groups related routes before
+  their first request; `api describe` includes the complete rate-limit extension.
+  Response `X-Ratelimit-Group` headers can update the route's group. Without
+  either source, the fallback groups pages of the same method/path.
+- A `429` with `Retry-After` pauses that bucket. Authenticated buckets use the
+  verified application/character identity, so another character has its own
+  bucket and access-token rotation keeps the cooldown. Credentials supplied
+  directly to the internal HTTP client use an opaque credential digest instead.
+- A response reporting `X-Ratelimit-Remaining: 0` and a valid
+  `X-Ratelimit-Limit` pauses its bucket for the advertised window. This is a
+  conservative fallback because successful responses supply no exact token
+  return time; a `429`'s explicit `Retry-After` is more precise.
+- `X-ESI-Error-Limit-Remain: 0` pauses all network requests on that client until
+  `X-ESI-Error-Limit-Reset`. A `420` also honors the reset and `Retry-After`, using
+  the longer delay when both are present. No historical error quota is assumed.
+
+Cooldowns apply before reads and writes; writes remain single-attempt. A delayed
+concurrent response cannot shorten an active cooldown. Waiting requests release
+network slots so unrelated buckets can continue. Cancellation interrupts both
+cooldowns and the concurrency queue. Each attempt waits at most 60 seconds for
+cooldowns; longer or repeatedly extended pauses return retry guidance instead.
+A request prevented by a cooldown exits with code 6, or code 7 if pagination has
+already begun, with no partial aggregate written to stdout.
+
+State lasts only for that client within the command. Separate CLI processes do
+not coordinate, and the client does not forecast a full floating-window token
+balance. `--no-cache` bypasses caching while retaining these rate protections.
 
 ### HTTP cache revalidation
 
@@ -620,7 +656,7 @@ Explicit request `Cache-Control: no-store` behaves the same way. Request
 `no-cache`, `max-age`, `min-fresh`, and legacy `Pragma: no-cache` can require a new
 request even for a locally fresh entry. The cache never serves stale data after
 a transport/API failure. These policies reduce redundant requests within a
-process; they do not provide cross-command storage or coordinated rate limiting.
+process; they do not provide cross-command storage.
 
 ## EVE SSO and character profiles
 
@@ -751,7 +787,7 @@ confirm no `eve` process is running before removing a stale lock beside the conf
 file. Normal completion and cancellation release it automatically.
 
 Current limitations include unsupported regex/custom-schema dialects,
-persistent authenticated caching, rate-limit coordination, and
+persistent authenticated caching, rate coordination across CLI processes, and
 release signing/attestations. Native packaging is covered in the
 [release guide](releasing.md#native-release-packages). ESI only supports the actions present in the official
 specification; the CLI cannot edit skill queues or fly ships through invented API

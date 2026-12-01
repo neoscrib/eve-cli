@@ -67,7 +67,7 @@ func TestExitCodes(t *testing.T) {
 	for _, tt := range []struct {
 		err  error
 		want int
-	}{{nil, 0}, {fmt.Errorf("usage"), 2}, {&Failure{Code: 3, Err: fmt.Errorf("login")}, 3}, {&esi.APIError{Status: 403}, 4}, {&esi.TransportError{Message: "failed"}, 5}, {&esi.APIError{Status: 500}, 6}, {&Failure{Code: 7, Err: fmt.Errorf("page")}, 7}} {
+	}{{nil, 0}, {fmt.Errorf("usage"), 2}, {&Failure{Code: 3, Err: fmt.Errorf("login")}, 3}, {&esi.APIError{Status: 403}, 4}, {&esi.TransportError{Message: "failed"}, 5}, {&esi.APIError{Status: 500}, 6}, {fmt.Errorf("operation: %w", &esi.RateLimitError{RetryAfter: 2 * time.Minute}), 6}, {&Failure{Code: 7, Err: fmt.Errorf("page")}, 7}} {
 		if got := ExitCode(tt.err); got != tt.want {
 			t.Errorf("got %d want %d", got, tt.want)
 		}

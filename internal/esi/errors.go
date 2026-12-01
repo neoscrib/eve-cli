@@ -1,6 +1,17 @@
 package esi
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
+
+// RateLimitError means a known cooldown prevented a network request. No HTTP
+// status is invented for a request that was never sent.
+type RateLimitError struct{ RetryAfter time.Duration }
+
+func (e *RateLimitError) Error() string {
+	return fmt.Sprintf("ESI rate limit cooldown (retry after %s)", roundedDelay(e.RetryAfter))
+}
 
 type APIError struct {
 	Method     string

@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strconv"
 	"sync"
 	"time"
 )
@@ -27,6 +26,8 @@ type Client struct {
 	cache    map[string]cacheEntry
 	clock    func() time.Time
 	revision uint64
+	rate     rateControl
+	wait     func(context.Context, time.Duration) error // deterministic backoff tests
 }
 
 func New(timeout time.Duration) *Client {
@@ -78,13 +79,23 @@ func (c *Client) Do(ctx context.Context, r Request, noCache bool) (Response, err
 				}
 			}
 		}
+		release, e := c.acquire(ctx, r, u)
+		if e != nil {
+			return Response{}, e
+		}
 		sent := c.now()
 		resp, e := c.HTTP.Do(req)
 		if e != nil {
+			release()
+			if err := ctx.Err(); err != nil {
+				return Response{}, err
+			}
 			return Response{}, &TransportError{Message: "ESI transport failed"}
 		}
+		c.rate.observe(r, u, resp.StatusCode, resp.Header, c.now())
 		b, e := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
 		resp.Body.Close()
+		release()
 		received := c.now()
 		if e != nil {
 			return Response{}, &TransportError{Message: "reading ESI response failed"}
@@ -114,29 +125,23 @@ func (c *Client) Do(ctx context.Context, r Request, noCache bool) (Response, err
 			return out, nil
 		}
 		retry := r.Method == "GET" && (resp.StatusCode == 420 || resp.StatusCode == 429 || resp.StatusCode >= 500)
+		serverDelay, hasDelay := retryDelay(resp.StatusCode, resp.Header, received)
+		guidance := ""
+		if hasDelay {
+			guidance = roundedDelay(serverDelay)
+		}
 		if !retry || attempt == 2 {
-			return out, &APIError{Method: r.Method, Status: resp.StatusCode, RetryAfter: resp.Header.Get("Retry-After")}
+			return out, &APIError{Method: r.Method, Status: resp.StatusCode, RetryAfter: guidance}
 		}
 		delay := time.Duration(1<<attempt)*time.Second + time.Duration(rand.IntN(250))*time.Millisecond
-		if h := resp.Header.Get("Retry-After"); h != "" {
-			if seconds, e := strconv.Atoi(h); e == nil && seconds >= 0 {
-				delay = time.Duration(seconds) * time.Second
-			} else if date, e := http.ParseTime(h); e == nil {
-				delay = time.Until(date)
-			}
+		if hasDelay {
+			delay = serverDelay
 		}
-		if delay > 60*time.Second {
-			return out, &APIError{Method: r.Method, Status: resp.StatusCode, RetryAfter: delay.Round(time.Second).String()}
+		if delay > maxRateWait {
+			return out, &APIError{Method: r.Method, Status: resp.StatusCode, RetryAfter: roundedDelay(delay)}
 		}
-		if delay < 0 {
-			delay = 0
-		}
-		timer := time.NewTimer(delay)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return out, ctx.Err()
-		case <-timer.C:
+		if err := c.pause(ctx, delay); err != nil {
+			return out, err
 		}
 	}
 	return Response{}, fmt.Errorf("request failed")

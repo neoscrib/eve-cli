@@ -65,6 +65,9 @@ func TestEveryBundledOperationBuildsValidRequests(t *testing.T) {
 			if err != nil {
 				t.Fatal("valid representative request failed", err)
 			}
+			if op.RateLimit != nil && req.RateGroup != op.RateLimit.Group {
+				t.Fatal("spec rate-limit group lost during dispatch")
+			}
 			u, err := url.Parse(req.URL)
 			if err != nil || !Trusted(u) || req.Method != op.Method || u.EscapedPath() != expectedPath || strings.ContainsAny(req.URL, "{}") || req.Header.Get("X-Compatibility-Date") != spec.CompatibilityDate || req.Header.Get("Authorization") != "" {
 				t.Fatal("incorrect request routing or managed headers", req, err)

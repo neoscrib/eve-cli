@@ -31,6 +31,10 @@ type Request struct {
 	URL    string          `json:"url"`
 	Header http.Header     `json:"headers"`
 	Body   json.RawMessage `json:"body,omitempty"`
+	// Internal routing metadata; never sent as a header or included in previews.
+	RateGroup string `json:"-"`
+	// Verified application/character identity, stable across access-token rotation.
+	RateIdentity string `json:"-"`
 }
 
 func Decode(b []byte) (any, error) {
@@ -77,6 +81,9 @@ func scalar(r *spec.Registry, s spec.Object, value string) (any, error) {
 }
 func Build(r *spec.Registry, op spec.Operation, paths map[string]string, pairs []Pair, body []byte, date string) (Request, error) {
 	req := Request{Method: op.Method, Header: http.Header{"X-Compatibility-Date": {date}, "User-Agent": {"eve/0.1.0"}, "Accept": {"application/json"}}}
+	if op.RateLimit != nil {
+		req.RateGroup = op.RateLimit.Group
+	}
 	path := op.Path
 	q := url.Values{}
 	values := map[int][]string{}

@@ -115,6 +115,7 @@ func agentCharacter(ctx context.Context, r *spec.Registry, o *options, index *ag
 			return agents.Character{}, 0, nil, e
 		}
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
+		req.RateIdentity = cfg.ClientID + ":" + current.ID
 		req.Header.Set("User-Agent", cfg.UserAgent)
 		resp, e := client.Do(ctx, req, o.noCache)
 		if e != nil {
@@ -161,6 +162,7 @@ func agentCharacter(ctx context.Context, r *spec.Registry, o *options, index *ag
 				return character, 0, nil, err
 			}
 			req.Header.Set("Authorization", "Bearer "+token.AccessToken)
+			req.RateIdentity = cfg.ClientID + ":" + current.ID
 			req.Header.Set("User-Agent", cfg.UserAgent)
 			response, err := client.Do(ctx, req, o.noCache)
 			if ctx.Err() != nil {

@@ -1,9 +1,25 @@
 package spec
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
+
+func TestBundledRateLimitMetadata(t *testing.T) {
+	r, err := Bundled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	op, _, err := r.Find("/status", "GET")
+	if err != nil || op.RateLimit == nil || op.RateLimit.Group != "status" || op.RateLimit.Window != "15m" || op.RateLimit.MaxTokens != 600 {
+		t.Fatal("bundled rate-limit metadata missing", op.RateLimit, err)
+	}
+	b, err := json.Marshal(r.Description(op))
+	if err != nil || !strings.Contains(string(b), `"x-rate-limit":{"group":"status","window-size":"15m","max-tokens":600}`) {
+		t.Fatal("api describe omits rate-limit metadata", string(b), err)
+	}
+}
 
 func TestEveryBundledOperation(t *testing.T) {
 	r, e := Bundled()

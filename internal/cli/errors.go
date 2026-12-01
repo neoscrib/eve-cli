@@ -25,6 +25,10 @@ func ExitCode(err error) int {
 		return f.Code
 	}
 	var api *esi.APIError
+	var limit *esi.RateLimitError
+	if errors.As(err, &limit) {
+		return 6
+	}
 	if errors.As(err, &api) {
 		if api.Status == 401 {
 			return 3
