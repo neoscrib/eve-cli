@@ -35,6 +35,49 @@ and path/query parameter types. Parameter completion is available offline.
 The plural `characters` family continues to manage local profiles. No shortcut
 can modify the skill queue; its documented ESI operation is read-only.
 
+## Corporation, market, and universe shortcuts
+
+```sh
+eve corporation get corporation_id=1000033
+eve corporation contacts labels corporation_id=YOUR_CORPORATION_ID
+eve corporation wallets journal corporation_id=YOUR_CORPORATION_ID division=1 --all-pages
+eve market orders region_id=10000002 order_type=sell type_id=34 --page 1
+eve market groups
+eve market groups get market_group_id=4
+eve universe regions
+eve universe types get type_id=34
+eve universe systems get system_id=30000142
+eve universe system-jumps
+```
+
+These families discover every GET operation beneath `/corporations`, `/markets`,
+and `/universe` in the loaded registry. Their command paths follow a reproducible
+rule: remove the family prefix and path-parameter segments, turn each remaining
+literal segment into a subcommand, replace underscores with hyphens, and append
+`get` when the route ends in a path parameter. For example:
+
+| ESI route | Shortcut |
+| --- | --- |
+| `/corporations/{corporation_id}` | `corporation get corporation_id=...` |
+| `/corporations/{corporation_id}/wallets/{division}/journal` | `corporation wallets journal corporation_id=... division=...` |
+| `/markets/{region_id}/orders` | `market orders region_id=... order_type=...` |
+| `/universe/types` | `universe types` |
+| `/universe/types/{type_id}` | `universe types get type_id=...` |
+
+A catalog command can be invoked directly even when it has detail subcommands.
+Conflicting normalized command paths are omitted; use the universal `api` family
+for those operations instead. Writes do not become shortcuts. The shared command
+builder derives parameters, scope help, and completion from the same operation
+used by the dispatcher, preserving authentication, validation, pagination, and
+output behavior.
+
+All path IDs in these three families must be supplied explicitly. In particular,
+`--character` selects the authorizing profile and never supplies a corporation ID
+or a character ID embedded inside a corporation route. Only protected character
+routes use the selected character as their implicit target. ESI enforces
+corporation roles and structure access in addition to OAuth scopes; the CLI does
+not infer those permissions. Public operations never attach bearer credentials.
+
 ## Discover and call the API
 
 ```sh
@@ -469,7 +512,7 @@ confirm no `eve` process is running before removing a stale lock beside the conf
 file. Normal completion and cancellation release it automatically.
 
 Current limitations include cursor pagination, fuller JSON Schema validation,
-persistent authenticated caching, rate-limit coordination, corporation/market/universe shortcuts, and
+persistent authenticated caching, rate-limit coordination, and
 release signing/packaging. ESI only supports the actions present in the official
 specification; the CLI cannot edit skill queues or fly ships through invented API
 operations.

@@ -174,6 +174,7 @@ func newCommand(out, errOut io.Writer, d dependencies) (*cobra.Command, error) {
 	}
 	addAuth(root, r, o)
 	addCharacter(root, r, o)
+	addReadFamilies(root, r, o)
 	addAgents(root, r, o)
 	addConfig(root, out, o)
 	addSpec(api, o)
@@ -264,10 +265,10 @@ func invoke(cmd *cobra.Command, r *spec.Registry, o *options, method string, arg
 			target = pair.Value
 		}
 	}
-	if needsAuth && !o.dryRun && target != "" && target != profile.ID {
+	if needsAuth && isCharacterResource(op) && !o.dryRun && target != "" && target != profile.ID {
 		return fmt.Errorf("character_id differs from selected profile; select the matching character with --character")
 	}
-	if !has && fill != "" {
+	if !has && fill != "" && isCharacterResource(op) {
 		for _, p := range op.Parameters {
 			if p.In == "path" && p.Name == "character_id" {
 				pairs = append(pairs, esi.Pair{Key: "path.character_id", Value: fill})

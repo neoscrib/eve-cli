@@ -234,6 +234,40 @@ require an explicit `character_id=...` or `--character`; protected lookups use t
 active profile by default. Nested resources and write operations remain available
 through `eve api`. Skill queue access is read-only.
 
+### Corporation, market, and universe shortcuts
+
+```sh
+eve corporation get corporation_id=1000033
+eve corporation assets corporation_id=YOUR_CORPORATION_ID --all-pages
+eve market orders region_id=10000002 order_type=sell type_id=34 --output table
+eve market history region_id=10000002 type_id=34
+eve universe types get type_id=34
+eve universe systems get system_id=30000142
+eve universe regions
+eve universe types --page 1
+eve corporation --help
+eve market --help
+eve universe --help
+```
+
+These read-only shortcuts are also generated from the loaded specification. Route
+names become command names, and IDs stay explicit `param=value` arguments. Where
+a resource supports both a catalog and an individual lookup, the bare command
+lists entries and its `get` subcommand retrieves one: `eve universe types` versus
+`eve universe types get type_id=34`. Nested routes become nested commands, such as
+`eve corporation wallets journal corporation_id=... division=1`.
+
+Replace `YOUR_CORPORATION_ID` with your actual corporation ID. `--character`
+chooses the character authorizing a protected request; it does **not** supply a
+corporation, region, structure, or other ID. Character IDs outside character
+routes must also be explicit. Public requests send no character token. Private
+corporation data requires the documented scopes and any in-game roles enforced
+by ESI; a scope grant alone does not guarantee access.
+
+Use each command's `--help` for parameter types and required scopes. All standard
+request previews, output formats, queries, and supported pagination options work
+through the same generic dispatcher. Writes remain under `eve api`.
+
 ### Discover operations and supply parameters
 
 ```sh
