@@ -1,0 +1,340 @@
+# EVE CLI
+
+Explore EVE Online's official ESI API from your terminal. Look up public universe
+and market data, read your characters' skills and assets, find mission agents,
+and pipe JSON into scripts.
+
+`eve` discovers operations and their parameters from CCP's bundled API
+specification, so you can browse available endpoints without logging in. Private
+character data requires EVE SSO authorization. This is an early release; see
+[limitations](#limitations) before relying on it in automation.
+
+This is an independent community project, not an official CCP Games product.
+
+## Get started
+
+- [Install from source](#install-from-source) or [run with Docker](#run-with-docker).
+- Try a public request: `eve api get /status`.
+- [Log in](#log-in-to-your-character) to access your character's data.
+- See the [command reference](docs/reference.md) for detailed options and behavior.
+
+**No developer application setup is needed for normal login.** The CLI bundles a
+public client ID and uses EVE SSO's
+[Authorization Code with PKCE flow](https://developers.eveonline.com/docs/services/sso/#authorization-code-with-pkce).
+No client secret is needed. Public API requests need no login.
+
+## Install from source
+
+Install Git and Go **1.26.8 or newer**, then run:
+
+```sh
+git clone https://github.com/neoscrib/eve-cli.git
+cd eve-cli
+go install ./cmd/eve
+eve version
+eve api get /status
+```
+
+Add Go's binary directory (`go env GOPATH`, followed by `/bin`) to your `PATH` if
+`eve` is not found. On Windows, the executable is `eve.exe`.
+
+To build in the checkout without installing:
+
+```sh
+go build -o bin/eve ./cmd/eve
+./bin/eve --help
+```
+
+The examples below assume `eve` is on your `PATH`. If that name conflicts with
+another command, build with `go build -o bin/eve-cli ./cmd/eve` and substitute
+`eve-cli` in the examples.
+
+## Log in to your character
+
+Authorize your character with the permissions needed for your commands:
+
+```sh
+eve auth login --scopes esi-skills.read_skills.v1,esi-skills.read_skillqueue.v1
+eve api call GetCharactersCharacterIdSkills --output table
+eve api call GetCharactersCharacterIdSkillqueue --output table
+```
+
+Login opens your system browser, asks you to choose a character and approve the
+requested scopes, and saves that character's authorization. Access tokens refresh automatically.
+Your first character becomes the default.
+
+The bundled application uses `http://127.0.0.1:42832/callback`. You do not need to
+create `config.json` before logging in; defaults are available without a config
+file. `eve config set` creates that file when you customize a setting.
+
+### Scopes and multiple characters
+
+```sh
+eve auth scopes
+eve api describe GetCharactersCharacterIdSkills
+eve characters list
+eve characters use 'Your Pilot Name'
+eve api call GetCharactersCharacterIdSkills --character 'Your Pilot Name'
+eve auth status
+```
+
+Log in again to add another character. Later logins do not change the current
+default. Select a character with `--character`, `EVE_CHARACTER_ID`, or
+`characters use`, in that order of precedence.
+
+To add permissions, log in again with the **complete set** you want to retain.
+A login without scopes requests identity only. `--all-scopes` requests all scopes in the loaded
+specification, including write permissions; prefer the scopes your commands need.
+
+### Optional: use your own developer application
+
+For a fork, custom application identity, or different callback, register an
+application at [EVE Developers](https://developers.eveonline.com/):
+
+1. Register `http://127.0.0.1:42832/callback`, or another numeric loopback address
+   and explicit port supported by the CLI.
+2. Enable the scopes your commands need in that application's registration.
+3. Configure its client ID and matching callback, then log in:
+
+```sh
+eve config set client_id YOUR_CLIENT_ID
+eve config set redirect_uri http://127.0.0.1:42832/callback
+eve auth login --scopes esi-skills.read_skills.v1,esi-skills.read_skillqueue.v1
+```
+
+Client ID selection is **`EVE_CLIENT_ID` → configured `client_id` → bundled
+default**. A missing or empty configured ID uses the bundled default. Existing
+custom client IDs are preserved. No client secret is used, even if the portal
+supplies one. Changing application IDs requires reauthorization; credentials
+issued to one application cannot be silently reused by another.
+
+Keep the redirect URL identical in the portal and CLI configuration; `localhost`
+is not interchangeable with `127.0.0.1`. The CLI does not automatically load
+`.env` files. If a requested scope is not enabled for the bundled application,
+report it to the maintainers or use your own application with that scope enabled.
+
+### Headless login and credential storage
+
+The default token store is macOS Keychain, Windows Credential Manager, or Linux
+Secret Service. Linux needs a running, unlocked Secret Service and D-Bus session.
+For a machine without a supported credential store, explicitly choose file storage
+**before login**:
+
+```sh
+eve config set credential_store file
+eve auth login --manual --no-browser \
+  --scopes esi-skills.read_skills.v1,esi-skills.read_skillqueue.v1
+```
+
+Open the printed authorization URL in your browser. After approving access,
+the browser may show a connection error because manual mode has no callback
+listener. Copy the complete final URL from the browser's address bar, paste it
+into the waiting CLI, and press Enter. Do not share or save that temporary URL.
+
+File storage keeps tokens in plaintext, protected by file permissions. On Unix,
+the profile directory must be mode `0700` and its files `0600`. On Windows,
+restrict access with a user-only directory ACL. Do not change an existing
+profile's storage backend without first logging it out; tokens are not migrated.
+
+## Run with Docker
+
+The image includes `eve` as its entrypoint, so pass CLI arguments directly.
+It runs as a non-root user and currently targets **Linux amd64**; other CPU
+architectures require compatible emulation or a local build.
+
+### Build and try a public request
+
+From a source checkout:
+
+```sh
+docker build -t eve-cli:local .
+docker run --rm eve-cli:local version
+docker run --rm eve-cli:local api get /status
+docker run --rm eve-cli:local api list filter=skills
+```
+
+Once CI has published images, you can use `ghcr.io/neoscrib/eve-cli:edge` instead
+of `eve-cli:local`. `edge` tracks the default branch. Stable releases publish
+`latest` and version tags such as `0.1.0`; prereleases such as `0.2.0-rc.1` do
+not update `latest`. Use a specific version for repeatable deployments. No images
+are available until the corresponding workflow has run successfully.
+
+### Persist configuration and log in
+
+Containers do not have access to your host's OS credential store. Use an isolated,
+writable configuration directory with the explicit file backend. The following
+example is for **Linux or macOS with a POSIX shell**; it runs as your host user to
+keep bind-mounted file permissions consistent:
+
+```sh
+mkdir -p "$HOME/.config/eve-cli-docker" "$HOME/.cache/eve-cli-docker"
+chmod 700 "$HOME/.config/eve-cli-docker" "$HOME/.cache/eve-cli-docker"
+
+eve_docker() {
+  docker run --rm -i \
+    --user "$(id -u):$(id -g)" \
+    --env XDG_CONFIG_HOME=/config \
+    --env XDG_CACHE_HOME=/cache \
+    --mount "type=bind,src=$HOME/.config/eve-cli-docker,dst=/config/eve" \
+    --mount "type=bind,src=$HOME/.cache/eve-cli-docker,dst=/cache/eve" \
+    eve-cli:local "$@"
+}
+
+eve_docker config set credential_store file
+eve_docker auth login --manual --no-browser \
+  --scopes esi-skills.read_skills.v1,esi-skills.read_skillqueue.v1
+
+eve_docker characters list
+eve_docker api call GetCharactersCharacterIdSkills --output table
+```
+
+The bundled client ID and callback work in Docker too; no developer application
+registration is needed. Follow the [manual login instructions](#headless-login-and-credential-storage) to
+paste the callback URL into the running container. Manual login needs no published
+Docker ports or browser inside the image. Keep using the same directory between
+runs so refreshed tokens and character selections persist. The second mount keeps
+public name lookups and the downloaded NPC agent directory between runs.
+
+On Windows, these commands can be used from WSL with directories on its Linux
+filesystem. The POSIX function and `id` commands do not apply to PowerShell, and
+Windows bind mounts may not provide the Unix permissions the file backend checks.
+Native Windows installation uses the OS credential store and is usually the
+simpler option for interactive login.
+
+Do not mount an existing keyring-backed profile and expect its credentials to
+work. Use a separate file-backed profile, and protect the directory and backups
+as you would account credentials. Token refresh needs write access, so a read-only
+configuration mount is insufficient.
+
+## Common commands
+
+### Discover operations and supply parameters
+
+```sh
+eve api list filter=skills
+eve api describe GetCharactersCharacterIdSkills
+eve api call GetCharactersCharacterIdSkills
+eve api get /markets/10000002/orders order_type=sell type_id=34 page=1
+```
+
+Positional arguments use `key=value`; global options use flags such as
+`--output table`. Arguments split at the first `=`, so values may contain `=`.
+Use `path.`, `query.`, or `header.` prefixes when a parameter name is ambiguous.
+The selected profile fills an appropriate missing character ID for protected
+character endpoints; corporation and other IDs are not inferred.
+
+### Bodies and request previews
+
+```sh
+eve api post /universe/names --body '[34,35,36]'
+eve api post /universe/names --body-file ids.json --dry-run
+```
+
+The first example is a public name lookup that uses HTTP POST. Other POST, PUT,
+and DELETE operations can change game data: read `api describe` and inspect a
+redacted preview with `--dry-run` before invoking an unfamiliar operation.
+Explicit API invocations do not prompt for confirmation. JSON bodies use `--body`
+or `--body-file` (`-` reads stdin); dotted `body.field=...` assignments are not
+supported.
+
+### Output, scripting, and pagination
+
+```sh
+eve api get /status --compact | jq '.players'
+eve api call GetCharactersCharacterIdSkills --output md
+eve api call GetCharactersCharacterIdSkills \
+  --jq '.skills | map(select(.trained_skill_level < 5))'
+eve api get /markets/10000002/orders order_type=sell type_id=34 \
+  --all-pages --max-pages 20 --output jsonl
+```
+
+JSON is the default. `jsonl`, `table`, `md`/`markdown`, and `raw` are also available;
+YAML is not implemented. Diagnostics go to stderr, leaving JSON stdout suitable
+for scripts. Embedded `--jq` needs no separate executable; the first example uses
+an external `jq` installation.
+
+Use `--page N` for one page, or `--all-pages --max-pages N` for a bounded array
+aggregate on supported endpoints. The default maximum is 100 pages. Cursor
+pagination is not supported, and a failed aggregate emits no partial result.
+See the [reference](docs/reference.md#output-and-automation) for exit codes.
+
+### Find NPC mission agents
+
+Authorize `esi-characters.read_standings.v1` and `esi-skills.read_skills.v1`,
+together with any scopes you want to
+retain. Download the public agent directory explicitly before browsing:
+
+```sh
+eve auth login --scopes esi-characters.read_standings.v1,esi-skills.read_skills.v1
+eve agents update
+eve agents level=3 division=security near=Jita jumps=10 --output table
+eve agents progression division=security near=Jita jumps=10 --output table
+```
+
+The initial static-data download can be around 100 MB. Recommendations combine
+that directory with your standings and active social skills. They do not report
+mission history, guaranteed mission availability, or safe routes. Routes can cross
+low/null security. See [agent discovery](docs/reference.md#npc-agent-discovery)
+for clone-state declarations, special-agent restrictions, and other limitations.
+
+## Configuration and security
+
+```sh
+eve config path
+eve config show
+eve config set user_agent 'my-eve-cli/0.1 (+https://example.com/contact)'
+eve auth logout --character 'Your Pilot Name'
+```
+
+Configuration and profile files live in your OS user configuration directory.
+`config show`, `auth status`, and `characters list` do not expose tokens.
+Logout removes local credentials; revoke application access through EVE's
+[authorized applications](https://developers.eveonline.com/authorized-apps)
+when you need to withdraw consent at CCP as well.
+
+Client IDs identify applications and are not secrets. Access tokens, refresh
+tokens, callback URLs, and credential files are sensitive: never put them in
+source control, images, logs, or shared examples. There is no telemetry by default.
+
+## Troubleshooting
+
+- **No image or `latest` tag:** build locally, or use an available published tag;
+  `latest` is created by the first stable release.
+- **Missing credentials or revoked login:** run `eve auth login` again with the
+  scopes your commands need.
+- **Missing scopes:** inspect `eve api describe <operation>`, then reauthorize
+  with your complete desired set. If using a custom developer application,
+  enable those scopes in its registration first.
+- **Callback fails:** confirm the exact registered URL and port. Try
+  `--manual --no-browser` if a local listener or browser launcher is unavailable.
+- **Credential store unavailable:** unlock the OS store or explicitly choose
+  file storage for a separate profile before login.
+- **Container permission error:** ensure the mounted directory is writable by
+  the container user and uses the required permissions.
+- **Unknown operation:** use `eve api list filter=...`. Operation IDs are
+  case-sensitive; old Swagger IDs and `/latest/` paths are not used.
+- **Data looks stale:** ESI has server-side caching. `--no-cache` bypasses CLI
+  caching, not CCP's cache.
+
+## Limitations
+
+Only actions exposed by the official ESI API are available. The CLI cannot edit
+your skill queue or fly ships. Coverage, parameters, and required scopes come
+from the bundled specification; `api list` and `api describe` work offline.
+
+The reviewed compatibility date is **2026-08-18**. The CLI does not automatically
+advance it; see [specification updates](docs/reference.md#specification-and-compatibility-policy).
+Other current limitations include cursor pagination, full JSON Schema validation,
+and persistent private-response caching. ESI does not expose your subscription
+state, and agent eligibility calculations cannot prove every in-game restriction.
+
+## Development
+
+`make check` runs tests, vet, and race checks without live EVE credentials.
+CI also checks Linux, macOS, and Windows. Build with `make build`, or use
+`make release VERSION=0.1.0` for cross-platform binaries.
+
+For release tags, image publishing, and version policy, see the
+[maintainer release guide](docs/releasing.md). Detailed command behavior is in the
+[reference](docs/reference.md). Report issues at
+[neoscrib/eve-cli](https://github.com/neoscrib/eve-cli/issues).
