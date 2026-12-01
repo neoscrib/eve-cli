@@ -543,16 +543,52 @@ HTTP attempt, `--no-cache` bypasses the process-local cache, `--verbose` names t
 operation on stderr, and `--quiet` suppresses progress diagnostics. The snapshot
 supports only `tranquility`; unsupported datasource values are rejected.
 
-The public HTTP client honors ETags, Expires, Cache-Control, conditional 304
-responses, and representation headers. Cache contents last only for the process;
-there is no persistent response cache. The public ID/name cache described above
-is persisted separately. Private responses are excluded. GET retries
+The public HTTP client honors ETags, Last-Modified, Expires, Cache-Control,
+conditional 304 responses, and representation headers. Cache contents last only
+for the process; there is no persistent response cache. The public ID/name cache
+described above is persisted separately. Private responses are excluded. GET retries
 are bounded to three attempts for 420/429/5xx, honor Retry-After, and otherwise use
 jittered exponential backoff. Delays beyond 60 seconds return retry guidance.
 Transport failures are returned directly. Redirects are refused, and dispatch is
 restricted to `https://esi.evetech.net`. Cancellation propagates through requests
 and backoff. Persistent cache storage and coordinated rate-limit buckets remain
 future work.
+
+### HTTP cache revalidation
+
+Public GET responses may be reused within a command while they remain fresh.
+Freshness follows [HTTP caching rules](https://www.rfc-editor.org/rfc/rfc9111.html):
+`max-age` takes precedence over `Expires`, and `Date`, `Age`, request delay, and
+time spent in the local cache reduce the remaining lifetime. Malformed or
+duplicate lifetime values require revalidation. No freshness lifetime is guessed
+when the server supplies none.
+
+Stale entries use `If-None-Match` when an ETag is available, falling back to
+`If-Modified-Since` for a valid Last-Modified date. A successful `304` retains the
+body and refreshes response metadata and expiry, including pagination headers.
+An unsolicited `304`, or one with a mismatched validator, is rejected. Cached
+response copies cannot mutate the stored body/headers, and a delayed validation
+cannot overwrite an entry updated by another request.
+
+Cache keys normalize query-key order while preserving repeated-value order and
+partition by request headers, including compatibility date and language. Request
+cache directives affect reuse rather than representation selection; responses
+that explicitly vary on `Cache-Control` or `Pragma` are conservatively not stored.
+Other `Vary` fields remain isolated by the complete request-header key.
+
+Response `no-cache` requires validation before reuse. Response `no-store`,
+`private`, `Set-Cookie`, `Vary: *`, and partial responses are not stored. A
+successful replacement or validation that changes to an uncacheable policy
+evicts the older entry. Requests with credentials, cookies, ranges, or explicit
+conditions bypass the internal cache. Caller-supplied conditions are preserved;
+a resulting `304` cannot be reconstructed without an internal validation.
+
+`--no-cache` bypasses cache reads and writes without modifying earlier entries.
+Explicit request `Cache-Control: no-store` behaves the same way. Request
+`no-cache`, `max-age`, `min-fresh`, and legacy `Pragma: no-cache` can require a new
+request even for a locally fresh entry. The cache never serves stale data after
+a transport/API failure. These policies reduce redundant requests within a
+process; they do not provide cross-command storage or coordinated rate limiting.
 
 ## EVE SSO and character profiles
 

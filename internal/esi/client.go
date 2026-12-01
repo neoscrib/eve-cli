@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 )
@@ -22,14 +21,12 @@ type Response struct {
 	Header http.Header
 	Body   []byte
 }
-type cacheEntry struct {
-	Response Response
-	Expires  time.Time
-}
 type Client struct {
-	HTTP  *http.Client
-	mu    sync.Mutex
-	cache map[string]cacheEntry
+	HTTP     *http.Client
+	mu       sync.Mutex
+	cache    map[string]cacheEntry
+	clock    func() time.Time
+	revision uint64
 }
 
 func New(timeout time.Duration) *Client {
@@ -43,19 +40,21 @@ func (c *Client) Do(ctx context.Context, r Request, noCache bool) (Response, err
 	if e != nil || !Trusted(u) {
 		return Response{}, fmt.Errorf("request must target https://esi.evetech.net")
 	}
-	var representation bytes.Buffer
-	r.Header.Write(&representation)
-	key := r.Method + " " + r.URL + " " + representation.String()
-	// Private requests are deliberately excluded from the in-memory cache.
-	cacheable := r.Method == "GET" && !noCache && r.Header.Get("Authorization") == "" && r.Header.Get("Cookie") == ""
+	if err := ctx.Err(); err != nil {
+		return Response{}, err
+	}
+	key := cacheKey(r, u)
+	controls := cacheControls(r.Header)
+	cacheable := canCacheRequest(r, noCache, controls)
 	var cached cacheEntry
 	var found bool
 	if cacheable {
 		c.mu.Lock()
 		cached, found = c.cache[key]
 		c.mu.Unlock()
-		if found && time.Now().Before(cached.Expires) {
-			return cloneResponse(cached.Response), nil
+		now := c.now()
+		if found && cached.fresh(now, r.Header, controls) {
+			return cached.response(now), nil
 		}
 	}
 	for attempt := 0; attempt < 3; attempt++ {
@@ -64,15 +63,29 @@ func (c *Client) Do(ctx context.Context, r Request, noCache bool) (Response, err
 			return Response{}, e
 		}
 		req.Header = r.Header.Clone()
-		if cacheable && found && cached.Response.Header.Get("ETag") != "" {
-			req.Header.Set("If-None-Match", cached.Response.Header.Get("ETag"))
+		if req.Header == nil {
+			req.Header = http.Header{}
 		}
+		conditional := false
+		if cacheable && found {
+			if tag := cached.Response.Header.Get("ETag"); tag != "" {
+				req.Header.Set("If-None-Match", tag)
+				conditional = true
+			} else if modified := cached.Response.Header.Get("Last-Modified"); modified != "" {
+				if _, err := http.ParseTime(modified); err == nil {
+					req.Header.Set("If-Modified-Since", modified)
+					conditional = true
+				}
+			}
+		}
+		sent := c.now()
 		resp, e := c.HTTP.Do(req)
 		if e != nil {
 			return Response{}, &TransportError{Message: "ESI transport failed"}
 		}
 		b, e := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
 		resp.Body.Close()
+		received := c.now()
 		if e != nil {
 			return Response{}, &TransportError{Message: "reading ESI response failed"}
 		}
@@ -81,34 +94,22 @@ func (c *Client) Do(ctx context.Context, r Request, noCache bool) (Response, err
 		}
 		out := Response{resp.StatusCode, resp.Header.Clone(), b}
 		if resp.StatusCode == 304 {
-			if !cacheable || !found {
+			if !conditional {
 				return out, fmt.Errorf("304 without a validated cache entry")
 			}
-			return cloneResponse(cached.Response), nil
+			merged, err := revalidatedResponse(cached.Response, out)
+			if err != nil {
+				c.saveCache(key, cacheEntry{}, false, cached.revision)
+				return out, err
+			}
+			entry, store := newCacheEntry(merged, sent, received)
+			c.saveCache(key, entry, store, cached.revision)
+			return entry.response(received), nil
 		}
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			if cacheable && !strings.Contains(resp.Header.Get("Cache-Control"), "no-store") && resp.Header.Get("Vary") != "*" {
-				entry := cacheEntry{Response: cloneResponse(out)}
-				if expires, e := http.ParseTime(resp.Header.Get("Expires")); e == nil {
-					entry.Expires = expires
-				}
-				for _, directive := range strings.Split(resp.Header.Get("Cache-Control"), ",") {
-					if strings.HasPrefix(strings.TrimSpace(directive), "max-age=") {
-						seconds, _ := strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(directive), "max-age="))
-						if seconds > 0 {
-							entry.Expires = time.Now().Add(time.Duration(seconds) * time.Second)
-						}
-					}
-				}
-				if strings.Contains(resp.Header.Get("Cache-Control"), "no-cache") {
-					entry.Expires = time.Time{}
-				}
-				c.mu.Lock()
-				if c.cache == nil {
-					c.cache = map[string]cacheEntry{}
-				}
-				c.cache[key] = entry
-				c.mu.Unlock()
+			if cacheable {
+				entry, store := newCacheEntry(out, sent, received)
+				c.saveCache(key, entry, store, 0)
 			}
 			return out, nil
 		}
@@ -141,5 +142,9 @@ func (c *Client) Do(ctx context.Context, r Request, noCache bool) (Response, err
 	return Response{}, fmt.Errorf("request failed")
 }
 func cloneResponse(r Response) Response {
-	return Response{r.Status, r.Header.Clone(), append([]byte(nil), r.Body...)}
+	headers := r.Header.Clone()
+	if headers == nil {
+		headers = http.Header{}
+	}
+	return Response{r.Status, headers, append([]byte(nil), r.Body...)}
 }
