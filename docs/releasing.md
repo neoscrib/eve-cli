@@ -82,10 +82,24 @@ command creates tags, pushes commits, or publishes releases. See the
 
 ## Image publishing
 
-CI publishes Linux amd64 OCI images to `ghcr.io/neoscrib/eve-cli` after the
+CI publishes Linux amd64 and arm64 OCI images to `ghcr.io/neoscrib/eve-cli` after the
 Linux, macOS, and Windows checks pass. Publishing uses the built-in
 `GITHUB_TOKEN` with `packages: write`; no extra registry secret is needed.
 The GHCR package must be public for anonymous pulls.
+
+Each tag selects the correct image for the host architecture automatically. The
+Go builder cross-compiles both binaries on its native platform; image builds do
+not need QEMU. You can build the same multi-platform image locally with:
+
+```sh
+docker buildx build --platform linux/amd64,linux/arm64 \
+  --build-arg VERSION=0.1.0 --output type=oci,dest=eve-cli.oci.tar .
+```
+
+BuildKit also attaches provenance attestations. GHCR may list these as extra
+`unknown/unknown` entries alongside `linux/amd64` and `linux/arm64`; they are build
+metadata rather than runnable images. See
+[Docker's attestation storage format](https://docs.docker.com/build/metadata/attestations/attestation-storage/).
 
 | Git ref | Image tags |
 | --- | --- |

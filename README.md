@@ -173,8 +173,8 @@ profile's storage backend without first logging it out; tokens are not migrated.
 ## Run with Docker
 
 The image includes `eve` as its entrypoint, so pass CLI arguments directly.
-It runs as a non-root user and currently targets **Linux amd64**; other CPU
-architectures require compatible emulation or a local build.
+It runs as a non-root user and supports **Linux amd64 and arm64**. Docker selects
+the matching image for your host automatically.
 
 ### Build and try a public request
 
