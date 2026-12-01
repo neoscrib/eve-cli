@@ -31,13 +31,21 @@ func TestEveryCharacterShortcutMatchesItsOperation(t *testing.T) {
 	checked := 0
 	for _, op := range r.Operations {
 		parts := strings.Split(strings.Trim(op.Path, "/"), "/")
-		if op.Method != "GET" || len(parts) != 3 || parts[0] != "characters" || parts[1] != "{character_id}" {
+		if op.Method != "GET" || len(parts) < 2 || parts[0] != "characters" || parts[1] != "{character_id}" {
 			continue
 		}
-		name := strings.ReplaceAll(parts[2], "_", "-")
-		t.Run(name, func(t *testing.T) {
-			c, rest, err := root.Find([]string{"character", name})
-			if err != nil || len(rest) != 0 || c.Name() != name || !strings.Contains(c.Long, op.ID) || !strings.Contains(c.Long, op.Path) {
+		commandPath := []string{"character"}
+		for _, part := range parts[2:] {
+			if !strings.HasPrefix(part, "{") {
+				commandPath = append(commandPath, strings.ReplaceAll(part, "_", "-"))
+			}
+		}
+		if strings.HasPrefix(parts[len(parts)-1], "{") {
+			commandPath = append(commandPath, "get")
+		}
+		t.Run(op.ID, func(t *testing.T) {
+			c, rest, err := root.Find(commandPath)
+			if err != nil || len(rest) != 0 || c.RunE == nil || !strings.Contains(c.Long, op.ID) || !strings.Contains(c.Long, op.Path) {
 				t.Fatalf("operation not exposed correctly: %s: %v", op.ID, err)
 			}
 			for _, requirement := range op.Security {
@@ -57,7 +65,7 @@ func TestEveryCharacterShortcutMatchesItsOperation(t *testing.T) {
 			if err != nil || diagnostics != "" {
 				t.Fatalf("help example failed: %s: %v %s", c.Example, err, diagnostics)
 			}
-			genericArgs := append([]string{"api", "call", op.ID}, example[3:]...)
+			genericArgs := append([]string{"api", "call", op.ID}, example[len(commandPath)+1:]...)
 			generic, _, err := execute(t, append(genericArgs, extra...)...)
 			if err != nil || generic != alias {
 				t.Fatalf("shortcut differs from api call: %v\n%s\n%s", err, alias, generic)
@@ -67,7 +75,7 @@ func TestEveryCharacterShortcutMatchesItsOperation(t *testing.T) {
 				t.Fatal(err)
 			}
 			u, err := url.Parse(req.URL)
-			if err != nil || req.Method != "GET" || u.Path != strings.ReplaceAll(op.Path, "{character_id}", "12345678") || req.Header.Get("Authorization") != "" {
+			if err != nil || req.Method != "GET" || !strings.HasPrefix(u.Path, "/characters/12345678") || strings.ContainsAny(u.Path, "{}") || req.Header.Get("Authorization") != "" {
 				t.Fatalf("unsafe or incorrect request preview: %+v", req)
 			}
 		})
@@ -78,7 +86,7 @@ func TestEveryCharacterShortcutMatchesItsOperation(t *testing.T) {
 	}
 }
 
-func TestCharacterDiscoveryRejectsWritesNestedPathsAndAmbiguity(t *testing.T) {
+func TestCharacterDiscoveryIncludesNestedReadsAndRejectsWritesAndAmbiguity(t *testing.T) {
 	r := &spec.Registry{Operations: []spec.Operation{
 		{ID: "Read", Method: "GET", Path: "/characters/{character_id}/skills"},
 		{ID: "Write", Method: "PUT", Path: "/characters/{character_id}/skills"},
@@ -95,8 +103,12 @@ func TestCharacterDiscoveryRejectsWritesNestedPathsAndAmbiguity(t *testing.T) {
 		t.Fatal(err)
 	}
 	commands := parent.Commands()
-	if len(commands) != 2 || commands[0].Name() != "new-resource" || commands[1].Name() != "skills" || strings.Contains(commands[1].Long, "Write") {
+	if len(commands) != 3 || commands[0].Name() != "mail" || commands[1].Name() != "new-resource" || commands[2].Name() != "skills" || strings.Contains(commands[2].Long, "Write") {
 		t.Fatalf("unexpected shortcut discovery: %v", commands)
+	}
+	mail := directChild(parent, "mail")
+	if detail := directChild(mail, "get"); detail == nil || !strings.Contains(detail.Long, "Nested") {
+		t.Fatal("nested character detail was not discovered")
 	}
 	empty := &cobra.Command{Use: "eve"}
 	addCharacter(empty, &spec.Registry{}, &options{})

@@ -13,16 +13,28 @@ eve character wallet --compact
 eve character assets page=2 --character 'Your Pilot Name'
 eve character assets --all-pages --max-pages 20
 eve character portrait character_id=12345678
+eve character wallet journal --all-pages --max-pages 20
+eve character wallet transactions from_id=YOUR_TRANSACTION_ID
+eve character mail get mail_id=YOUR_MAIL_ID
+eve character contracts items contract_id=YOUR_CONTRACT_ID
+eve character calendar attendees event_id=YOUR_EVENT_ID
+eve character industry jobs include_completed=true
+eve character get character_id=12345678
 eve character --help
 ```
 
-The singular `character` family discovers unambiguous, direct GET resources at
-`/characters/{character_id}/<resource>` in the loaded specification. Resource
-underscores become hyphens in command names, such as `agents-research`. A spec
-update can add, remove, or change a shortcut; its operation ID, parameters, and
+The singular `character` family discovers unambiguous GET operations beneath
+`/characters` in the loaded specification, including nested resources. Resource
+underscores become hyphens in command names, such as `agents-research`. Literal
+route segments form subcommands; a trailing path parameter adds a `get` subcommand,
+using the same rules as the other read families. For example,
+`/characters/{character_id}/calendar/{event_id}/attendees` becomes
+`character calendar attendees event_id=...`, and
+`/characters/{character_id}/mail/{mail_id}` becomes `character mail get mail_id=...`.
+A spec update can add, remove, or change a shortcut; its operation ID, parameters, and
 security requirements always come from that registry. Conflicting normalized
 names are omitted rather than resolved arbitrarily. `eve api` remains available
-for every documented operation, including nested resources and writes.
+for every documented operation, including writes.
 
 Shortcuts preserve the generic dispatcher's behavior and output. Use positional
 `param=value` arguments, `--character` for profile selection, `--dry-run` for a
@@ -31,6 +43,16 @@ flags only work when documented by the underlying operation. Public lookups need
 an explicit character ID or `--character`; protected lookups default to the active
 profile. Each shortcut's `--help` includes its method/path, operation ID, scopes,
 and path/query parameter types. Parameter completion is available offline.
+
+Nested resource IDs are never filled from the selected profile. Replace
+`YOUR_MAIL_ID`, `YOUR_CONTRACT_ID`, and `YOUR_EVENT_ID` with IDs obtained from the
+corresponding list commands. Parent commands remain callable when they also have
+children: `character wallet` returns the balance, `character wallet journal`
+retrieves journal entries, and `character mail` lists mail headers. Wallet
+transactions accept the documented `from_id` cursor explicitly. Replace
+`YOUR_TRANSACTION_ID` with a returned transaction ID to request older entries;
+automatic cursor pagination is not implemented. `character get character_id=...` is a public
+lookup and does not attach bearer credentials.
 
 The plural `characters` family continues to manage local profiles. No shortcut
 can modify the skill queue; its documented ESI operation is read-only.

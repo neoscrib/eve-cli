@@ -216,14 +216,20 @@ eve character skills --output table
 eve character skillqueue --output table
 eve character wallet
 eve character assets --all-pages --max-pages 20
+eve character wallet journal --all-pages --max-pages 20
+eve character wallet transactions
+eve character mail get mail_id=YOUR_MAIL_ID
+eve character contracts items contract_id=YOUR_CONTRACT_ID
+eve character industry jobs include_completed=true
 eve character skillqueue --character 'Your Pilot Name' --output md
 eve character assets --help
 ```
 
 `character` (singular) reads character data; `characters` (plural) manages your
-saved profiles. Shortcuts are discovered from direct character GET routes in the
-loaded specification, including skills, skill queue, wallet, assets, location,
-ship, and standings. Required scopes, parameter types, and available shortcuts
+saved profiles. Shortcuts are discovered from character GET routes in the loaded
+specification, including skills, skill queue, wallet, assets, location, ship,
+standings, and nested resources such as wallet journals and mail details.
+Required scopes, parameter types, and available shortcuts
 appear in help and shell completion. Enable the appropriate scopes with
 `eve auth login` before accessing each protected resource.
 
@@ -231,8 +237,13 @@ These commands use the same dispatcher as `eve api call`, including character
 selection, token refresh, validation, pagination, `--dry-run`, `--jq`, and output
 formats. JSON remains the default. Public character lookups such as `portrait`
 require an explicit `character_id=...` or `--character`; protected lookups use the
-active profile by default. Nested resources and write operations remain available
-through `eve api`. Skill queue access is read-only.
+active profile by default. Additional path IDs, such as mail, contract, or event
+IDs, must be supplied explicitly; obtain them from the corresponding list command.
+Replace `YOUR_MAIL_ID` and `YOUR_CONTRACT_ID` in the examples with those IDs.
+Bare commands retain their behavior: `character wallet` reads the balance,
+`character mail` lists messages, and `character mail get mail_id=...` reads one.
+`character get character_id=...` retrieves a character's public information.
+Writes remain under `eve api`. Skill queue access is read-only.
 
 ### Corporation, market, and universe shortcuts
 
